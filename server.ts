@@ -3,23 +3,43 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
+import { pathToFileURL } from 'node:url';
 
 dotenv.config();
 
 import { db } from './server/repository.ts';
 import { authenticate, requireAuth, requireRole, signToken } from './server/auth.ts';
+import { fail, apiErrorHandler } from './server/api-errors.ts';
+import { validateApiRequest } from './server/api-validation.ts';
+import { createOpenApiDocument } from './shared/api-contract.ts';
 
-const app = express();
+export const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 app.use(express.json());
 // Every /api request passes through JWT verification; protected routes add requireAuth / requireRole
 app.use('/api', authenticate);
+app.use('/api', validateApiRequest);
+app.param('id', (_req, res, next, value) => {
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) > 2147483647) {
+    return res.status(400).json({ error: 'Resource ID must be a positive integer.' });
+  }
+  next();
+});
 
-const fail = (res: Response, error: any, status = 400) => res.status(status).json({ error: error?.message || String(error) });
 const eventName = async (id: number) => (await db.getEventById(id))?.event_name ?? `event #${id}`;
 const userName = async (id: number) => (await db.findUserById(id))?.full_name ?? `user #${id}`;
+
+app.get('/api/openapi.json', (_req, res) => res.json(createOpenApiDocument()));
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.ping();
+    return res.json({ status: 'ok', database: 'connected' });
+  } catch {
+    return res.status(503).json({ status: 'unavailable', database: 'disconnected', error: 'Database is unavailable.' });
+  }
+});
 
 /**
  * Loads an event the current user is allowed to manage: admins manage every event,
@@ -60,7 +80,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const { password: _, ...safeUser } = user;
     return res.json({ message: 'Login successful', token: signToken(safeUser), user: safeUser });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -97,7 +117,7 @@ app.get('/api/users', requireRole('admin'), async (_req: Request, res: Response)
   try {
     return res.json({ users: await db.getAllUsers() });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -174,7 +194,7 @@ app.get('/api/my-evaluations', requireAuth, async (req: Request, res: Response) 
   try {
     return res.json({ evaluations: await db.getUserEvaluations(req.user!.user_id) });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -198,7 +218,7 @@ app.get('/api/events', async (req: Request, res: Response) => {
     }
     return res.json({ events });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -211,7 +231,7 @@ app.get('/api/events/:id', async (req: Request, res: Response) => {
     }
     return res.json({ event });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -343,7 +363,7 @@ app.get('/api/events/:id/registrations', requireRole('organizer', 'admin'), asyn
     if (!(await loadManagedEvent(req, res, eventId))) return;
     return res.json({ registrations: await db.getEventRegistrations(eventId) });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -351,7 +371,7 @@ app.get('/api/my-registrations', requireAuth, async (req: Request, res: Response
   try {
     return res.json({ registrations: await db.getUserRegistrations(req.user!.user_id) });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -413,7 +433,7 @@ app.get('/api/survey/sections', requireAuth, async (_req: Request, res: Response
   try {
     return res.json({ sections: await db.getSurveySectionsWithQuestions() });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -508,7 +528,7 @@ app.get('/api/activity', requireAuth, async (req: Request, res: Response) => {
       notifications_seen_at: req.user!.notifications_seen_at ?? null,
     });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -525,7 +545,7 @@ app.get('/api/admin/dashboard', async (_req: Request, res: Response) => {
   try {
     return res.json({ stats: await db.getAdminDashboardStats() });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -534,7 +554,7 @@ app.get('/api/reports/events', requireRole('admin', 'organizer'), async (req: Re
     const organizerId = req.user!.role === 'organizer' ? req.user!.user_id : undefined;
     return res.json({ events: await db.getEventsReport(organizerId) });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -542,7 +562,7 @@ app.get('/api/reports/registrations', requireRole('admin'), async (_req: Request
   try {
     return res.json({ departmentStats: await db.getDepartmentRegistrationStats() });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -558,7 +578,7 @@ app.get('/api/reports/evaluations', requireRole('admin'), async (_req: Request, 
       })),
     });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -566,7 +586,7 @@ app.get('/api/reports/rankings', requireRole('admin'), async (_req: Request, res
   try {
     return res.json({ rankings: await db.getEventRankings() });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -578,7 +598,7 @@ app.get('/api/system/export-sql', requireRole('admin'), async (_req: Request, re
     res.setHeader('Content-Disposition', 'attachment; filename="event_evaluation_system.sql"');
     return res.send(sql);
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
@@ -587,12 +607,13 @@ app.post('/api/system/reset-demo', requireRole('admin'), async (_req: Request, r
     await db.seedInitialData();
     return res.json({ message: 'Database reset to initial CMU seed dataset' });
   } catch (error: any) {
-    return fail(res, error, 500);
+    return fail(res, error);
   }
 });
 
 // Unknown API routes return JSON instead of the React page
 app.use('/api', (_req: Request, res: Response) => res.status(404).json({ error: 'API endpoint not found' }));
+app.use('/api', apiErrorHandler);
 
 // ============================================================================
 // 6. VITE MIDDLEWARE INTEGRATION (FULL-STACK DEV SERVER)
@@ -619,8 +640,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('[CMU SIA System] Failed to start. Is MySQL running and are the MYSQL_* values in .env correct?');
-  console.error(err);
-  process.exit(1);
-});
+// Importing the app for API tests must not start Vite or bind the development port.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  startServer().catch((err) => {
+    console.error('[CMU SIA System] Failed to start. Is MySQL running and are the MYSQL_* values in .env correct?');
+    console.error(err);
+    process.exit(1);
+  });
+}

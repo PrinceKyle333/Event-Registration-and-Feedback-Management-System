@@ -106,6 +106,50 @@ All endpoints are under `/api` and exchange JSON. After login, send the token on
 `Authorization: Bearer <token>`. Missing or invalid tokens return **401**; a valid token with the wrong role returns **403**.
 Organizers can only manage events they created.
 
+### Try the live API
+
+1. Start MySQL and run `npm.cmd run dev` from the project directory. For the local XAMPP setup using port **3307**, set `MYSQL_PORT=3307` and `MYSQL_HOST="127.0.0.1"` in `.env`.
+2. Open `http://localhost:3000` and sign in as `admin` / `admin123` on the demo dataset.
+3. Choose **REST API INTEGRATION** in the admin sidebar.
+4. Select an endpoint, fill in any resource ID, query parameters, or JSON body, then click **Send request**. Selecting an endpoint never sends it automatically.
+5. Inspect the real HTTP status, response time, content type, and response body. The current session's JWT is attached automatically. Choose **No token (guest)** to check public access or **Token from another login response** to test a student or organizer without changing your app session.
+
+POST, PUT, PATCH, and DELETE requests perform real actions on the configured database. The explorer asks for confirmation for deletion and demo reset. SQL backups use an authenticated download.
+
+- `GET /api/health` verifies database connectivity (200 when connected; 503 when unavailable).
+- `GET /api/openapi.json` provides the OpenAPI 3.0.3 reference, including every endpoint, request fields, examples, roles, and response envelopes. Download it from the API screen or import its URL into Postman.
+- `shared/api-contract.ts` supplies the API reference, request validation, and explorer examples. Resource IDs are obtained from earlier API responses; the evaluation example assumes the initial 20 questions, so fetch `/api/survey/sections` if the survey has changed.
+
+The integration follows the SIA paper: the React modules communicate with Express through REST; Express checks JWTs, roles, ownership, and business rules before reading or writing MySQL. There is no external university-system integration. Logout removes the browser token; CSV exports and printing operate on API report data in the existing frontend.
+
+### Demonstrate the paper's workflow
+
+Use the explorer's login endpoint to obtain tokens for each demo role, then select **Token from another login response** and paste the appropriate token at each step:
+
+| Step | Role | Request | Result |
+| --- | --- | --- | --- |
+| Propose | Organizer | `POST /api/events` | 201; save the returned `event.event_id`, initially pending |
+| Approve | Admin | `PATCH /api/events/{id}/approval` with `{"status":"approved"}` | 200; event becomes available |
+| Register | Student | `POST /api/events/{id}/register` | 201; save `registration.registration_id` |
+| Attend | Organizer | `PATCH /api/registrations/{id}/attendance` with `{"attendance_status":"attended"}` | 200; student becomes eligible |
+| Get questions | Student | `GET /api/survey/sections` | 200; use the returned question IDs |
+| Evaluate | Student | `POST /api/events/{id}/evaluations` with `responses` | 201; every required question, integer ratings 1–5 |
+| Report | Organizer or admin | `GET /api/events/{id}/evaluation-report` | 200; section means, response rate, anonymous comments |
+
+For registration and evaluation, the student identity always comes from the verified token. Duplicate registrations/evaluations, capacity/deadline failures, missing required answers, and invalid ratings return **400**, matching the paper. Wrong ownership returns **403**, missing resources **404**, and unexpected server/database failures **500**. Error responses use `{"error":"..."}`, including malformed JSON requests.
+
+### Verify the API
+
+```powershell
+npm.cmd run lint
+npm.cmd run build
+npm.cmd run test:api
+```
+
+The API suite uses the MySQL host, port, and credentials from `.env`, but creates a unique `cmu_api_test_*` database and removes only that database afterward. The account needs permission to create and drop this test database. It never resets the application database. Keep MySQL running while testing.
+
+Tests cover the full proposal-to-report workflow, authorization across protected endpoints, organizer ownership, expired/deactivated sessions, malformed input, required questions, duplicate rejection, failed-evaluation rollback, concurrent registration for the last seat, anonymous reporting, and authenticated SQL export. The test runner prints the current pass/fail count.
+
 ### Authentication & Users
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |

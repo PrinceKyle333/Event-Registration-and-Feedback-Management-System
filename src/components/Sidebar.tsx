@@ -20,6 +20,7 @@ import {
   MessageSquareText,
   Ticket,
   ScrollText,
+  Code2,
 } from 'lucide-react';
 import { User } from '../types';
 
@@ -45,6 +46,7 @@ const NAV_BY_ROLE: Record<string, NavEntry[]> = {
     { id: 'admin-dashboard', label: 'DASHBOARD', icon: LayoutDashboard },
     { id: 'admin-users', label: 'USER MANAGEMENT', icon: Users },
     { id: 'admin-logs', label: 'ACTIVITY LOGS', icon: ScrollText },
+    { id: 'admin-api', label: 'REST API INTEGRATION', icon: Code2 },
     {
       key: 'admin-events-group',
       label: 'EVENTS',

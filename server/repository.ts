@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 import mysql, { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import { ApiError } from './api-errors.ts';
 import {
   buildSeedState,
   User,
@@ -47,7 +48,7 @@ const UTC_FIELDS = ['created_at', 'updated_at', 'registered_at', 'attended_at', 
 const toUtcSql = (value: string | Date | null | undefined): string | null => {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) throw new Error(`Invalid date value: ${value}`);
+  if (Number.isNaN(d.getTime())) throw new ApiError(`Invalid date value: ${value}`);
   return d.toISOString().slice(0, 19).replace('T', ' ');
 };
 
@@ -198,6 +199,10 @@ export const db = {
     if (pool) await pool.end();
   },
 
+  async ping(): Promise<void> {
+    await pool.query('SELECT 1');
+  },
+
   /** Clears every table and inserts the deterministic CMU demo dataset. */
   async seedInitialData(): Promise<void> {
     const s = buildSeedState();
@@ -282,7 +287,7 @@ export const db = {
   async markNotificationsSeen(userId: number): Promise<string> {
     const now = new Date();
     const res = await execute('UPDATE users SET notifications_seen_at = ? WHERE user_id = ?', [toUtcSql(now), userId]);
-    if (res.affectedRows === 0) throw new Error('User not found');
+    if (res.affectedRows === 0) throw new ApiError('User not found', 404);
     return now.toISOString();
   },
 
@@ -309,9 +314,9 @@ export const db = {
     student_id?: string | null;
     college_department?: string | null;
   }): Promise<SafeUser> {
-    if (await db.findUserByUsername(data.username)) throw new Error('Username already exists');
+    if (await db.findUserByUsername(data.username)) throw new ApiError('Username already exists');
     if (await queryOne('SELECT user_id FROM users WHERE LOWER(email) = LOWER(?)', [data.email])) {
-      throw new Error('Email address already registered');
+      throw new ApiError('Email address already registered');
     }
     const hash = bcrypt.hashSync(data.passwordPlain, 10);
     const now = nowUtcSql();
@@ -327,7 +332,7 @@ export const db = {
       }
       return stripPassword((await db.findUserById(res.insertId))!);
     } catch (err: any) {
-      if (isDuplicateKey(err)) throw new Error('Username or email already exists');
+      if (isDuplicateKey(err)) throw new ApiError('Username or email already exists');
       throw err;
     }
   },
@@ -341,7 +346,7 @@ export const db = {
     passwordPlain?: string;
   }): Promise<SafeUser> {
     const user = await db.findUserById(userId);
-    if (!user) throw new Error('User not found');
+    if (!user) throw new ApiError('User not found', 404);
     const sets: string[] = [];
     const params: any[] = [];
     if (data.full_name) { sets.push('full_name = ?'); params.push(data.full_name.trim()); }
@@ -354,7 +359,7 @@ export const db = {
       try {
         await execute(`UPDATE users SET ${sets.join(', ')} WHERE user_id = ?`, [...params, userId]);
       } catch (err: any) {
-        if (isDuplicateKey(err)) throw new Error('Email address already registered');
+        if (isDuplicateKey(err)) throw new ApiError('Email address already registered');
         throw err;
       }
     }
@@ -363,7 +368,7 @@ export const db = {
 
   async toggleUserStatus(userId: number): Promise<SafeUser> {
     const user = await db.findUserById(userId);
-    if (!user) throw new Error('User not found');
+    if (!user) throw new ApiError('User not found', 404);
     await execute('UPDATE users SET status = ? WHERE user_id = ?', [user.status === 'inactive' ? 'active' : 'inactive', userId]);
     return stripPassword((await db.findUserById(userId))!);
   },
@@ -459,7 +464,7 @@ export const db = {
 
   /** Only descriptive fields can be edited; approval and evaluation status have their own endpoints. */
   async updateEvent(id: number, data: Partial<EventItem>) {
-    if (!(await db.getEventById(id))) throw new Error('Event not found');
+    if (!(await db.getEventById(id))) throw new ApiError('Event not found', 404);
     const editable: (keyof EventItem)[] = ['event_name', 'event_date', 'department', 'description', 'venue', 'start_time', 'end_time', 'registration_deadline', 'capacity', 'image_url'];
     const sets: string[] = [];
     const params: any[] = [];
@@ -476,7 +481,7 @@ export const db = {
   },
 
   async setEventApproval(id: number, status: 'approved' | 'rejected', adminId: number, rejection_reason?: string) {
-    if (!(await db.getEventById(id))) throw new Error('Event not found');
+    if (!(await db.getEventById(id))) throw new ApiError('Event not found', 404);
     await execute(
       'UPDATE events SET approval_status = ?, admin_id = ?, rejection_reason = ?, is_active = ?, updated_at = ? WHERE event_id = ?',
       [status, adminId, status === 'rejected' ? rejection_reason || 'Does not meet university event guidelines' : null,
@@ -486,7 +491,9 @@ export const db = {
   },
 
   async setEventStatus(id: number, is_active: number) {
-    if (!(await db.getEventById(id))) throw new Error('Event not found');
+    const event = await db.getEventById(id);
+    if (!event) throw new ApiError('Event not found', 404);
+    if (is_active && event.approval_status !== 'approved') throw new ApiError('Only approved events can be opened for evaluation');
     await execute('UPDATE events SET is_active = ?, updated_at = ? WHERE event_id = ?', [is_active ? 1 : 0, nowUtcSql(), id]);
     return (await db.getEventById(id))!;
   },
@@ -502,17 +509,17 @@ export const db = {
     return inTransaction(async (conn) => {
       // Lock the event row so two students cannot take the last slot at the same time
       const evt = await queryOne<EventItem>('SELECT * FROM events WHERE event_id = ? FOR UPDATE', [eventId], conn);
-      if (!evt) throw new Error('Event not found');
-      if (evt.approval_status !== 'approved') throw new Error('Registration is only available for approved events');
+      if (!evt) throw new ApiError('Event not found', 404);
+      if (evt.approval_status !== 'approved') throw new ApiError('Registration is only available for approved events');
       if (evt.registration_deadline && Date.now() > new Date(evt.registration_deadline).getTime()) {
-        throw new Error('Registration deadline has passed for this event');
+        throw new ApiError('Registration deadline has passed for this event');
       }
       const countRow = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM registrations WHERE event_id = ?', [eventId], conn);
       if ((countRow?.n ?? 0) >= evt.capacity) {
-        throw new Error(`Event has reached maximum capacity of ${evt.capacity} participants`);
+        throw new ApiError(`Event has reached maximum capacity of ${evt.capacity} participants`);
       }
       if (await queryOne('SELECT registration_id FROM registrations WHERE event_id = ? AND user_id = ?', [eventId, userId], conn)) {
-        throw new Error('You are already registered for this event');
+        throw new ApiError('You are already registered for this event');
       }
       try {
         const res = await execute(
@@ -522,7 +529,7 @@ export const db = {
         return (await queryOne<Registration>('SELECT * FROM registrations WHERE registration_id = ?', [res.insertId], conn))!;
       } catch (err: any) {
         // UNIQUE KEY uq_event_student (event_id, user_id) is the final guard against duplicates
-        if (isDuplicateKey(err)) throw new Error('You are already registered for this event');
+        if (isDuplicateKey(err)) throw new ApiError('You are already registered for this event');
         throw err;
       }
     });
@@ -565,7 +572,7 @@ export const db = {
   async updateAttendance(registrationId: number, status: 'registered' | 'attended' | 'absent'): Promise<Registration> {
     const res = await execute('UPDATE registrations SET attendance_status = ?, attended_at = ? WHERE registration_id = ?',
       [status, status === 'attended' ? nowUtcSql() : null, registrationId]);
-    if (res.affectedRows === 0) throw new Error('Registration record not found');
+    if (res.affectedRows === 0) throw new ApiError('Registration record not found', 404);
     return (await db.findRegistrationById(registrationId))!;
   },
 
@@ -573,7 +580,7 @@ export const db = {
     return inTransaction(async (conn) => {
       const reg = await queryOne<Registration>('SELECT * FROM registrations WHERE registration_id = ?', [registrationId], conn);
       if (!reg) return false;
-      if (!isAdminOrOrg && reg.user_id !== userId) throw new Error('Unauthorized to cancel this registration');
+      if (!isAdminOrOrg && reg.user_id !== userId) throw new ApiError('Unauthorized to cancel this registration', 403);
       await execute('DELETE FROM evaluations WHERE event_id = ? AND participant_id = ?', [reg.event_id, reg.user_id], conn);
       await execute('DELETE FROM registrations WHERE registration_id = ?', [registrationId], conn);
       return true;
@@ -603,7 +610,7 @@ export const db = {
 
   async updateSurveySection(id: number, data: Partial<SurveySection>): Promise<SurveySection> {
     const sec = await queryOne<SurveySection>('SELECT * FROM survey_sections WHERE section_id = ?', [id]);
-    if (!sec) throw new Error('Section not found');
+    if (!sec) throw new ApiError('Section not found', 404);
     await execute('UPDATE survey_sections SET section_name = ?, section_description = ?, display_order = ?, updated_at = ? WHERE section_id = ?', [
       data.section_name ? data.section_name.trim() : sec.section_name,
       data.section_description !== undefined ? data.section_description.trim() : sec.section_description,
@@ -616,7 +623,7 @@ export const db = {
 
   async createSurveyQuestion(data: { section_id: number; question_text: string; is_required?: boolean }): Promise<SurveyQuestion> {
     if (!(await queryOne('SELECT section_id FROM survey_sections WHERE section_id = ?', [data.section_id]))) {
-      throw new Error('Parent survey section not found');
+      throw new ApiError('Parent survey section not found');
     }
     const now = nowUtcSql();
     const res = await execute(
@@ -628,7 +635,7 @@ export const db = {
 
   async updateSurveyQuestion(id: number, data: Partial<SurveyQuestion>): Promise<SurveyQuestion> {
     const q = await queryOne<SurveyQuestion>('SELECT * FROM survey_questions WHERE question_id = ?', [id]);
-    if (!q) throw new Error('Question not found');
+    if (!q) throw new ApiError('Question not found', 404);
     await execute('UPDATE survey_questions SET question_text = ?, is_required = ?, updated_at = ? WHERE question_id = ?', [
       data.question_text ? data.question_text.trim() : q.question_text,
       data.is_required !== undefined ? (data.is_required ? 1 : 0) : q.is_required ? 1 : 0,
@@ -652,32 +659,36 @@ export const db = {
   }): Promise<{ evaluation_id: number; message: string }> {
     return inTransaction(async (conn) => {
       const evt = await queryOne<EventItem>('SELECT * FROM events WHERE event_id = ?', [data.event_id], conn);
-      if (!evt) throw new Error('Event not found');
-      if (!evt.is_active) throw new Error('Event is not currently activated for evaluation');
+      if (!evt) throw new ApiError('Event not found', 404);
+      if (evt.approval_status !== 'approved' || !evt.is_active) throw new ApiError('Event is not currently activated for evaluation');
 
       // 1. Only confirmed attendees may evaluate
       const reg = await queryOne<Registration>('SELECT * FROM registrations WHERE event_id = ? AND user_id = ?', [data.event_id, data.participant_id], conn);
-      if (!reg) throw new Error('You are not registered for this event');
+      if (!reg) throw new ApiError('You are not registered for this event');
       if (reg.attendance_status !== 'attended') {
-        throw new Error('Only participants whose attendance has been confirmed can submit feedback');
+        throw new ApiError('Only participants whose attendance has been confirmed can submit feedback');
       }
 
       // 2. One evaluation per attendee
       if (await queryOne('SELECT evaluation_id FROM evaluations WHERE event_id = ? AND participant_id = ?', [data.event_id, data.participant_id], conn)) {
-        throw new Error('You have already submitted an evaluation for this event. Duplicate submissions are prevented.');
+        throw new ApiError('You have already submitted an evaluation for this event. Duplicate submissions are prevented.');
       }
 
       // 3. Validate the 1-5 ratings and question ids
-      if (!Array.isArray(data.responses) || data.responses.length === 0) throw new Error('At least one rating response is required');
+      if (!Array.isArray(data.responses) || data.responses.length === 0) throw new ApiError('At least one rating response is required');
       for (const r of data.responses) {
-        if (typeof r.rating !== 'number' || r.rating < 1 || r.rating > 5) {
-          throw new Error(`Rating value must be an integer between 1 and 5 (received ${r.rating})`);
+        if (!r || !Number.isInteger(r.rating) || r.rating < 1 || r.rating > 5) {
+          throw new ApiError('Rating value must be an integer between 1 and 5');
         }
+        if (!Number.isSafeInteger(r.question_id) || r.question_id < 1) throw new ApiError('Question IDs must be positive integers');
       }
       const ids = [...new Set(data.responses.map((r) => Number(r.question_id)))];
+      if (ids.length !== data.responses.length) throw new ApiError('Each survey question must be answered only once');
       const found = await query<{ question_id: number }>('SELECT question_id FROM survey_questions WHERE question_id IN (?)', [ids], conn);
       const missing = ids.find((id) => !found.some((f) => f.question_id === id));
-      if (missing !== undefined) throw new Error(`Survey question ID ${missing} does not exist`);
+      if (missing !== undefined) throw new ApiError(`Survey question ID ${missing} does not exist`);
+      const required = await query<{ question_id: number }>('SELECT question_id FROM survey_questions WHERE is_required = 1', [], conn);
+      if (required.some(question => !ids.includes(question.question_id))) throw new ApiError('Please answer every required survey question');
 
       try {
         const res = await execute(
@@ -685,11 +696,11 @@ export const db = {
           [data.event_id, data.participant_id, reg.registration_id, nowUtcSql(), data.comments?.trim() || null], conn,
         );
         await conn.query('INSERT INTO evaluation_responses (evaluation_id, question_id, rating) VALUES ?', [
-          data.responses.map((r) => [res.insertId, Number(r.question_id), Math.round(r.rating)]),
+          data.responses.map((r) => [res.insertId, r.question_id, r.rating]),
         ]);
         return { evaluation_id: res.insertId, message: 'Evaluation submitted successfully! Thank you for your feedback.' };
       } catch (err: any) {
-        if (isDuplicateKey(err)) throw new Error('You have already submitted an evaluation for this event. Duplicate submissions are prevented.');
+        if (isDuplicateKey(err)) throw new ApiError('You have already submitted an evaluation for this event. Duplicate submissions are prevented.');
         throw err;
       }
     });
@@ -698,7 +709,7 @@ export const db = {
   // --- Evaluation report (section means + interpretation) -----------------------
   async getEventEvaluationReport(eventId: number) {
     const evt = await db.getEventById(eventId);
-    if (!evt) throw new Error('Event not found');
+    if (!evt) throw new ApiError('Event not found', 404);
 
     const evals = await query<{ evaluation_id: number; submit_date: string; comments: string | null }>(
       'SELECT evaluation_id, submit_date, comments FROM evaluations WHERE event_id = ? ORDER BY submit_date', [eventId]);

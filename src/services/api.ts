@@ -25,6 +25,30 @@ export const setAuthToken = (token: string | null) => {
 
 export const getAuthToken = () => authToken;
 
+/** Used by the API explorer so protected requests share the application's JWT. */
+export async function requestApi(path: string, options: RequestInit = {}, token: string | null = authToken): Promise<Response> {
+  if (!path.startsWith('/api/') || path.includes('\\') || path.includes('#')) throw new Error('Only local /api/ endpoints are supported');
+  const headers = new Headers(options.headers);
+  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  else headers.delete('Authorization');
+  return fetch(path, { ...options, headers });
+}
+
+export async function downloadDatabaseBackup(): Promise<void> {
+  const response = await requestApi('/api/system/export-sql');
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || 'Backup download failed');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'event_evaluation_system.sql';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const getHeaders = () => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

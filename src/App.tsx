@@ -15,6 +15,7 @@ import { AttendanceRosterModal } from './components/AttendanceRosterModal';
 import { EvaluationReportView } from './components/EvaluationReportView';
 import { AdminPanel } from './components/AdminPanel';
 import { ActivityLogView } from './components/ActivityLogView';
+import { RestApiInspector } from './components/RestApiInspector';
 import { OrganizerPanel } from './components/OrganizerPanel';
 import { StudentRegistrationsView } from './components/StudentRegistrationsView';
 import { StudentPortal } from './components/StudentPortal';
@@ -279,8 +280,9 @@ export default function App() {
 
           {/* 3. ADMIN MODULES */}
           {activeModule === 'admin-logs' && <ActivityLogView />}
+          {activeModule === 'admin-api' && currentUser.role === 'admin' && <RestApiInspector currentUser={currentUser} />}
 
-          {activeModule.startsWith('admin-') && activeModule !== 'admin-dashboard' && activeModule !== 'admin-logs' && (
+          {activeModule.startsWith('admin-') && !['admin-dashboard', 'admin-logs', 'admin-api'].includes(activeModule) && (
             <AdminPanel
               currentUser={currentUser!}
               initialSubTab={activeModule.replace('admin-', '') as any}

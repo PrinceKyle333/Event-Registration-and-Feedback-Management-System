@@ -13,6 +13,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { db, SafeUser } from './repository.ts';
+import { fail } from './api-errors.ts';
 
 export type Role = 'admin' | 'organizer' | 'student';
 
@@ -54,8 +55,9 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   const header = req.headers.authorization;
   if (!header) return next();
 
-  const [scheme, token] = header.split(' ');
-  if (scheme !== 'Bearer' || !token) {
+  const parts = header.trim().split(/\s+/);
+  const [scheme, token] = parts;
+  if (scheme.toLowerCase() !== 'bearer' || !token || parts.length !== 2) {
     return res.status(401).json({ error: 'Malformed Authorization header. Use: Bearer <token>' });
   }
 
@@ -69,8 +71,11 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     const { password: _pw, ...safeUser } = user;
     req.user = safeUser;
     return next();
-  } catch {
-    return res.status(401).json({ error: 'Session expired or invalid token. Please log in again.' });
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ error: 'Session expired or invalid token. Please log in again.' });
+    }
+    return fail(res, error);
   }
 };
 
