@@ -1,5 +1,5 @@
 /**
- * MySQL data-access layer (repository) for the CMU Event Registration and
+ * MySQL data-access layer (repository) for the Event Registration and
  * Feedback Management System.
  *
  * Every REST controller in server.ts calls these async functions. All queries
@@ -164,7 +164,7 @@ async function insertMany(conn: PoolConnection, table: string, columns: string[]
 // Repository
 // ---------------------------------------------------------------------------
 export const db = {
-  /** Connects to MySQL, creates the database and tables if missing, and seeds demo data on first run. */
+  /** Connects to MySQL, creates the database and tables if missing, and creates the starter accounts on first run. */
   async init(): Promise<void> {
     const schema = fs.readFileSync(SCHEMA_FILE, 'utf-8').replace(/event_evaluation_system/g, dbName());
     const bootstrap = await mysql.createConnection({ ...connectionOptions(), multipleStatements: true });
@@ -188,7 +188,7 @@ export const db = {
 
     const countRow = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM users');
     if (!countRow || countRow.n === 0) {
-      console.log('[MySQL] Empty database detected, inserting CMU demo data...');
+      console.log('[MySQL] Empty database detected, creating starter accounts and survey template...');
       await db.seedInitialData();
     }
     console.log(`[MySQL] Connected to ${connectionOptions().host}:${connectionOptions().port}/${dbName()}`);
@@ -198,7 +198,7 @@ export const db = {
     if (pool) await pool.end();
   },
 
-  /** Clears every table and inserts the deterministic CMU demo dataset. */
+  /** Clears every table and restores the clean starting state (starter accounts + survey template). */
   async seedInitialData(): Promise<void> {
     const s = buildSeedState();
     const conn = await pool.getConnection();
@@ -382,7 +382,7 @@ export const db = {
     );
     return rows.map((r: any) => ({
       ...r,
-      event_name: r.event_name || 'CMU Event',
+      event_name: r.event_name || 'Event',
       event_date: r.event_date || '',
       department: r.department || '',
       venue: r.venue || '',
@@ -410,7 +410,7 @@ export const db = {
       `${EVENT_WITH_COUNTS} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY e.event_date DESC, e.event_id DESC`,
       params,
     );
-    return rows.map((r) => withOrganizerName(r, 'Central Mindanao University')) as (EventItem & {
+    return rows.map((r) => withOrganizerName(r, 'Organizing Committee')) as (EventItem & {
       registered_count: number;
       attended_count: number;
       evaluation_count: number;
@@ -420,7 +420,7 @@ export const db = {
   async getEventById(id: number) {
     const row = await queryOne(`${EVENT_WITH_COUNTS} WHERE e.event_id = ?`, [id]);
     if (!row) return null;
-    return withOrganizerName(row, 'CMU Organizing Committee') as EventItem & {
+    return withOrganizerName(row, 'Organizing Committee') as EventItem & {
       registered_count: number;
       attended_count: number;
       evaluation_count: number;
@@ -447,12 +447,12 @@ export const db = {
       `INSERT INTO events (event_name, event_date, department, description, venue, start_time, end_time, registration_deadline,
                            capacity, organizer_id, approval_status, is_active, admin_id, image_url, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [data.event_name.trim(), data.event_date, data.department.trim(), data.description.trim(), data.venue.trim() || 'CMU Convention Center',
+      [data.event_name.trim(), data.event_date, data.department.trim(), data.description.trim(), data.venue.trim() || 'To be announced',
         data.start_time || '08:00:00', data.end_time || '17:00:00', toLocalSql(data.registration_deadline), Number(data.capacity) || 100,
         data.organizer_id,
         // Admin-created events are published immediately; organizer proposals wait for approval
         data.is_admin ? 'approved' : 'pending', data.is_admin ? 1 : 0, data.is_admin ? data.organizer_id : null,
-        data.image_url || '/src/assets/images/university_tech_summit_1792726541628.jpg', now, now],
+        data.image_url || null, now, now],
     );
     return (await db.getEventById(res.insertId))!;
   },
@@ -479,7 +479,7 @@ export const db = {
     if (!(await db.getEventById(id))) throw new Error('Event not found');
     await execute(
       'UPDATE events SET approval_status = ?, admin_id = ?, rejection_reason = ?, is_active = ?, updated_at = ? WHERE event_id = ?',
-      [status, adminId, status === 'rejected' ? rejection_reason || 'Does not meet university event guidelines' : null,
+      [status, adminId, status === 'rejected' ? rejection_reason || 'Does not meet event guidelines' : null,
         status === 'approved' ? 1 : 0, nowUtcSql(), id],
     );
     return (await db.getEventById(id))!;
@@ -787,6 +787,7 @@ export const db = {
       `SELECT e.event_id, e.event_name, e.event_date, e.department, e.venue, e.capacity, e.approval_status, e.is_active,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id) AS registered_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id AND r.attendance_status = 'attended') AS attended_count,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.event_id AND r.attendance_status = 'absent') AS absent_count,
               (SELECT COUNT(*) FROM evaluations v WHERE v.event_id = e.event_id) AS evaluation_count,
               (SELECT AVG(er.rating) FROM evaluation_responses er
                  JOIN evaluations v ON v.evaluation_id = er.evaluation_id WHERE v.event_id = e.event_id) AS average_rating
@@ -821,20 +822,23 @@ export const db = {
     const rows = await query<any>(
       `SELECT COALESCE(NULLIF(e.department, ''), 'Other') AS department,
               COUNT(r.registration_id) AS total_registered,
-              COALESCE(SUM(r.attendance_status = 'attended'), 0) AS total_attended
+              COALESCE(SUM(r.attendance_status = 'attended'), 0) AS total_attended,
+              COALESCE(SUM(r.attendance_status = 'absent'), 0) AS total_absent
        FROM events e
        LEFT JOIN registrations r ON r.event_id = e.event_id
        GROUP BY department`,
     );
-    const stats: Record<string, { total_registered: number; total_attended: number }> = {};
-    for (const r of rows) stats[r.department] = { total_registered: Number(r.total_registered), total_attended: Number(r.total_attended) };
+    const stats: Record<string, { total_registered: number; total_attended: number; total_absent: number }> = {};
+    for (const r of rows) {
+      stats[r.department] = { total_registered: Number(r.total_registered), total_attended: Number(r.total_attended), total_absent: Number(r.total_absent) };
+    }
     return stats;
   },
 
   // --- SQL export (schema + live data) -------------------------------------------------
   async generateFullSqlDump(): Promise<string> {
     const parts: string[] = [
-      '-- Central Mindanao University (CMU) - Event Evaluation System',
+      '-- Event Registration & Evaluation System',
       '-- Generated MySQL Export',
       `-- Export Timestamp: ${new Date().toISOString()}`,
       '',

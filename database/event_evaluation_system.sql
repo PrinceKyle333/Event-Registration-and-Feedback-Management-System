@@ -1,6 +1,5 @@
 -- ==============================================================================
--- Central Mindanao University (CMU)
--- BSIT 4B - System Integration and Architecture (SIA) Project
+-- Event Registration & Evaluation System
 -- Database: event_evaluation_system
 -- MySQL Database Setup Script
 -- ==============================================================================
@@ -49,7 +48,7 @@ CREATE TABLE IF NOT EXISTS events (
     event_date DATE NOT NULL,
     department VARCHAR(100) NOT NULL,
     description TEXT,
-    venue VARCHAR(255) NOT NULL DEFAULT 'CMU Convention Center',
+    venue VARCHAR(255) NOT NULL DEFAULT 'To be announced',
     start_time TIME NOT NULL DEFAULT '08:00:00',
     end_time TIME NOT NULL DEFAULT '17:00:00',
     registration_deadline DATETIME NULL,

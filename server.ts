@@ -70,6 +70,9 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     if (!username || !password || !full_name || !email) {
       return res.status(400).json({ error: 'Username, password, full name, and email are required' });
     }
+    if (String(password).length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+    }
 
     // Self-registration can never create an admin account
     const createdUser = await db.createUser({
@@ -228,7 +231,7 @@ app.post('/api/events', requireRole('organizer', 'admin'), async (req: Request, 
       event_date,
       department,
       description,
-      venue: venue || 'CMU Convention Center',
+      venue: venue || 'To be announced',
       start_time: start_time || '08:00:00',
       end_time: end_time || '17:00:00',
       registration_deadline: registration_deadline || null,
@@ -520,7 +523,7 @@ app.patch('/api/activity/seen', requireAuth, async (req: Request, res: Response)
   }
 });
 
-// Public campus-wide totals (no personal data) shown on the landing page and dashboards
+// Public system-wide totals (no personal data) shown on the landing page and dashboards
 app.get('/api/admin/dashboard', async (_req: Request, res: Response) => {
   try {
     return res.json({ stats: await db.getAdminDashboardStats() });
@@ -582,10 +585,10 @@ app.get('/api/system/export-sql', requireRole('admin'), async (_req: Request, re
   }
 });
 
-app.post('/api/system/reset-demo', requireRole('admin'), async (_req: Request, res: Response) => {
+app.post('/api/system/reset', requireRole('admin'), async (_req: Request, res: Response) => {
   try {
     await db.seedInitialData();
-    return res.json({ message: 'Database reset to initial CMU seed dataset' });
+    return res.json({ message: 'Database reset to a clean state (starter accounts and survey template only)' });
   } catch (error: any) {
     return fail(res, error, 500);
   }
@@ -615,12 +618,12 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[CMU SIA System] Server running on http://localhost:${PORT}`);
+    console.log(`[Event System] Server running on http://localhost:${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('[CMU SIA System] Failed to start. Is MySQL running and are the MYSQL_* values in .env correct?');
+  console.error('[Event System] Failed to start. Is MySQL running and are the MYSQL_* values in .env correct?');
   console.error(err);
   process.exit(1);
 });
