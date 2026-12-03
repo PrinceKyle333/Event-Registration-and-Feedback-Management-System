@@ -158,3 +158,10 @@ Organizers can only manage events they created.
 | GET | `/api/activity`, PATCH `/api/activity/seen` | Logged in | Activity log / notifications for the user's scope |
 | GET | `/api/system/export-sql` | Admin | Download schema + live data as SQL |
 | POST | `/api/system/reset-demo` | Admin | Reload the demo dataset |
+
+---
+
+## Contributors
+
+- PrinceKyle333
+- tochiepepito
