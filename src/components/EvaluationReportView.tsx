@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { EvaluationReport, EventItem } from '../types';
+import { ChartCard, DonutChart, BarList, ratingDistribution } from './Charts';
 
 interface EvaluationReportViewProps {
   initialEventId?: number;
@@ -11,9 +12,14 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
   initialEventId,
   events,
 }) => {
-  const [selectedEventId, setSelectedEventId] = useState<number>(
-    initialEventId || (events.length > 0 ? events[0].event_id : 1)
+  const [selectedEventId, setSelectedEventId] = useState<number | null>(
+    initialEventId || (events.length > 0 ? events[0].event_id : null)
   );
+
+  // Pick the first event once the list arrives (it may load after this view mounts)
+  useEffect(() => {
+    if (!selectedEventId && events.length > 0) setSelectedEventId(events[0].event_id);
+  }, [events]);
   const [report, setReport] = useState<EvaluationReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +51,7 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
     if (!report) return;
 
     const rows: string[][] = [
-      ['Central Mindanao University - Event Evaluation Report'],
+      ['Event Evaluation Report'],
       [`Event: ${report.event_name}`],
       [`Date: ${report.event_date}`],
       [`Department: ${report.department}`],
@@ -86,7 +92,7 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `CMU_Evaluation_Report_Event_${report.event_id}.csv`);
+    link.setAttribute('download', `Evaluation_Report_Event_${report.event_id}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -116,10 +122,12 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
             Select Event Report:
           </label>
           <select
-            value={selectedEventId}
+            value={selectedEventId ?? ''}
+            disabled={events.length === 0}
             onChange={(e) => setSelectedEventId(Number(e.target.value))}
             className="text-xs border border-stone-300 rounded-md px-3 py-1.5 bg-stone-50 font-medium text-stone-800 focus:outline-none focus:ring-1 focus:ring-[#00491E] max-w-sm"
           >
+            {events.length === 0 && <option value="">No events yet</option>}
             {events.map((evt) => (
               <option key={evt.event_id} value={evt.event_id}>
                 {evt.event_name} ({evt.event_date})
@@ -146,6 +154,12 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
         </div>
       </div>
 
+      {events.length === 0 && (
+        <div className="p-12 text-center text-xs text-stone-500 bg-white rounded-xl border border-stone-200">
+          There are no events yet. Reports appear here once an event is created and attendees submit evaluations.
+        </div>
+      )}
+
       {loading && (
         <div className="p-12 text-center text-xs text-stone-500 bg-white rounded-xl border border-stone-200">
           Loading report...
@@ -169,7 +183,7 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
               <span className="text-[10px] font-bold tracking-widest uppercase text-[#FFC600]">
                 Evaluation Report
               </span>
-              <h1 className="text-xl sm:text-2xl font-bold font-serif-cmu leading-tight mt-1">
+              <h1 className="text-xl sm:text-2xl font-bold font-serif-app leading-tight mt-1">
                 {report.event_name}
               </h1>
               <p className="text-xs text-white/70 mt-1.5">
@@ -203,6 +217,31 @@ export const EvaluationReportView: React.FC<EvaluationReportViewProps> = ({
                 <div className="text-xl font-bold tabular-nums text-stone-900">{report.response_rate_percent}%</div>
                 <div className="text-[11px] text-stone-500 mt-0.5">Response Rate</div>
               </div>
+            </div>
+
+            {/* Charts */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 print:grid-cols-2">
+              <ChartCard title="Rating distribution" subtitle="Every answer across all questions, by score">
+                <DonutChart
+                  slices={ratingDistribution(report.sections)}
+                  centerLabel="Answers"
+                  emptyMessage="No ratings submitted yet."
+                />
+              </ChartCard>
+              <ChartCard title="Average score by section" subtitle="Mean rating on a 1–5 scale">
+                <BarList
+                  max={5}
+                  emptyMessage="No ratings submitted yet."
+                  rows={report.sections
+                    .filter((sec) => sec.total_responses > 0)
+                    .map((sec) => ({
+                      label: sec.section_name,
+                      value: sec.mean_score,
+                      display: sec.mean_score.toFixed(2),
+                      detail: `${sec.mean_score.toFixed(2)} / 5 · ${sec.interpretation}`,
+                    }))}
+                />
+              </ChartCard>
             </div>
 
             {/* Results by section */}

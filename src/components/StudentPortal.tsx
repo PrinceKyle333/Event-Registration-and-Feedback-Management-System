@@ -90,11 +90,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
-                Browse Approved Events & Colloquiums
+              <h2 className="text-xl font-bold font-serif-app text-stone-900">
+                Browse Approved Events
               </h2>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                Explore upcoming Central Mindanao University seminars, check capacity, and register online.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                Explore upcoming events, check available seats, and register online.
               </p>
             </div>
             <span className="whitespace-nowrap text-xs font-mono font-bold text-[#00491E] bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
@@ -127,10 +127,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {activeSubModule === 'my-registrations' && (
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
-            <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+            <h2 className="text-xl font-bold font-serif-app text-stone-900">
               My Registered Events
             </h2>
-            <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+            <p className="text-xs text-stone-500 font-sans-app mt-0.5">
               Review your confirmed event sign-ups and attendance verification requirements.
             </p>
           </div>
@@ -157,7 +157,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         <span>·</span>
                         <span className="font-mono">{evt.start_time.slice(0, 5)} - {evt.end_time.slice(0, 5)}</span>
                       </div>
-                      <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+                      <h3 className="text-base font-bold font-serif-app text-stone-900">
                         {evt.event_name}
                       </h3>
                       <div className="text-xs text-stone-600">
@@ -192,10 +192,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {activeSubModule === 'attendance' && (
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
-            <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+            <h2 className="text-xl font-bold font-serif-app text-stone-900">
               Attendance Verification Tracker
             </h2>
-            <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+            <p className="text-xs text-stone-500 font-sans-app mt-0.5">
               Check official attendance logs recorded by event organizers at the venue. Confirmed attendance is required to evaluate.
             </p>
           </div>
@@ -273,14 +273,20 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+              <h2 className="text-xl font-bold font-serif-app text-stone-900">
                 Submit Event Feedback & Survey
               </h2>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                Complete the dynamic 4-section survey for events where your attendance has been confirmed.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                Complete the evaluation survey for events where your attendance has been confirmed.
               </p>
             </div>
           </div>
+
+          {!myRegistrations.some((r) => r.attendance_status === 'attended') && (
+            <div className="p-12 text-center bg-white rounded-2xl border border-stone-200 text-xs text-stone-500">
+              Nothing to evaluate yet. After you attend an event and the organizer marks you present, it will appear here.
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {myRegistrations
@@ -304,7 +310,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                       )}
                     </div>
 
-                    <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+                    <h3 className="text-base font-bold font-serif-app text-stone-900">
                       {evt.event_name}
                     </h3>
                     <p className="text-xs text-stone-600 line-clamp-2">
@@ -316,12 +322,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         {evt.event_date}
                       </span>
                       {reg.has_evaluated ? (
-                        <button
-                          onClick={() => onViewReport(evt.event_id)}
-                          className="px-3.5 py-1.5 text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-lg"
-                        >
-                          View Report
-                        </button>
+                        <span className="px-3.5 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 rounded-lg">
+                          Feedback submitted ✓
+                        </span>
+                      ) : evt.is_active !== 1 ? (
+                        <span className="px-3.5 py-1.5 text-xs font-bold text-stone-500 bg-stone-100 rounded-lg">
+                          Evaluation not open yet
+                        </span>
                       ) : (
                         <button
                           onClick={() => onOpenEvaluation(evt.event_id)}
@@ -342,11 +349,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {activeSubModule === 'history' && (
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
-            <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+            <h2 className="text-xl font-bold font-serif-app text-stone-900">
               My Feedback Submission History
             </h2>
-            <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-              Archive of previously completed event evaluations. Individual responses are stored securely and anonymized in university reports.
+            <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+              Archive of previously completed event evaluations. Individual responses are stored securely and anonymized in event reports.
             </p>
           </div>
 
@@ -366,7 +373,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-2"
                 >
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+                    <h3 className="text-base font-bold font-serif-app text-stone-900">
                       {ev.event_name}
                     </h3>
                     <span className="whitespace-nowrap font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md">
@@ -405,11 +412,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {activeSubModule === 'profile' && (
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
-            <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
-              Account Profile & Academic Information
+            <h2 className="text-xl font-bold font-serif-app text-stone-900">
+              Account Profile
             </h2>
-            <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-              Update your student identification, department, and security settings.
+            <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+              Update your name, email, ID number, department, and password.
             </p>
           </div>
 
@@ -439,7 +446,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-1">
-                CMU Email Address
+                Email Address
               </label>
               <input
                 type="email"
@@ -453,13 +460,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  Student ID Number
+                  ID Number
                 </label>
                 <input
                   type="text"
                   value={studentId}
                   onChange={(e) => setStudentId(e.target.value)}
-                  placeholder="2023-BSIT-XXXX"
+                  placeholder="Optional"
                   className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#00491E]"
                 />
               </div>
@@ -472,7 +479,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   type="text"
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="BSIT 4B"
+                  placeholder="e.g. Grade 10, Sales Team"
                   className="w-full px-3 py-2 text-xs border border-stone-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#00491E]"
                 />
               </div>

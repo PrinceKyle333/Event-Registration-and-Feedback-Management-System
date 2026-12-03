@@ -1,6 +1,5 @@
 import React from 'react';
 import { EventItem, User } from '../types';
-import fallbackCampusImg from '../assets/images/cmu_campus_landmark_1792726540611.jpg';
 
 interface EventCardProps {
   event: EventItem;
@@ -37,32 +36,19 @@ export const EventCard: React.FC<EventCardProps> = ({
 
   return (
     <div className="bg-white rounded-xl border border-stone-200 overflow-hidden flex flex-col hover:border-stone-400 hover:shadow-sm transition-all duration-200">
-      {/* Event Image */}
-      <div className="relative h-44 w-full bg-stone-100 overflow-hidden">
-        <img
-          src={event.image_url || fallbackCampusImg}
-          alt={event.event_name}
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = fallbackCampusImg;
-          }}
-        />
-        {/* Subtle status overlay tag (functional) */}
-        <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded text-[11px] font-medium text-stone-700 shadow-xs">
-          {event.approval_status === 'pending'
-            ? 'Pending Approval'
-            : event.is_active === 1
-            ? 'Active for Evaluation'
-            : 'Scheduled'}
-        </div>
-      </div>
-
       {/* Content */}
       <div className="p-5 flex-1 flex flex-col justify-between">
-        <div>
+        <div className="flex flex-col gap-2">
+          <span className="self-start rounded bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
+            {event.approval_status === 'pending'
+              ? 'Pending Approval'
+              : event.is_active === 1
+                ? 'Active for Evaluation'
+                : 'Scheduled'}
+          </span>
+
           {/* Metadata with typographic separators (No pill badges) */}
-          <div className="flex items-center gap-2 text-xs text-stone-500 mb-2 font-medium">
+          <div className="flex items-center gap-2 text-xs text-stone-500 font-medium">
             <span>{event.department}</span>
             <span aria-hidden="true">·</span>
             <span>{formatDate(event.event_date)}</span>
@@ -70,7 +56,7 @@ export const EventCard: React.FC<EventCardProps> = ({
 
           <h3
             onClick={() => onSelectEvent(event)}
-            className="text-base font-bold text-stone-900 leading-snug cursor-pointer hover:text-[#00491E] transition-colors mb-2"
+            className="text-base font-bold text-stone-900 leading-snug cursor-pointer hover:text-[#00491E] transition-colors"
           >
             {event.event_name}
           </h3>

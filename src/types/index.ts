@@ -36,8 +36,15 @@ export interface EventReportRow {
   is_active: number;
   registered_count: number;
   attended_count: number;
+  absent_count?: number;
   evaluation_count: number;
   average_rating: number | null;
+}
+
+export interface DepartmentRegistrationStat {
+  total_registered: number;
+  total_attended: number;
+  total_absent: number;
 }
 
 export interface EventRanking {

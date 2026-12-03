@@ -63,7 +63,7 @@ export const ActivityLogView: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-4">
         <div>
-          <h2 className="text-xl font-bold font-serif-cmu text-stone-900">Activity Logs</h2>
+          <h2 className="text-xl font-bold font-serif-app text-stone-900">Activity Logs</h2>
           <p className="text-xs text-stone-500 mt-0.5">
             Every action recorded in the system. Evaluations are logged anonymously.
           </p>

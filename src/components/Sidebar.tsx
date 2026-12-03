@@ -20,8 +20,11 @@ import {
   MessageSquareText,
   Ticket,
   ScrollText,
+  HelpCircle,
 } from 'lucide-react';
 import { User } from '../types';
+import { BrandLogo } from './BrandLogo';
+import { APP_NAME, APP_TAGLINE } from '../config/brand';
 
 interface SidebarProps {
   currentUser: User | null;
@@ -31,7 +34,9 @@ interface SidebarProps {
   setCollapsed: (collapsed: boolean) => void;
   onOpenLogin: () => void;
   onLogout: () => void;
-  onSwitchUser: (username: string) => void;
+  onOpenGuide: () => void;
+  /** Page the getting-started guide is pointing at; its nav item pulses. */
+  highlightModule?: string | null;
 }
 
 type NavLeaf = { id: string; label: string; icon: React.ElementType };
@@ -64,6 +69,7 @@ const NAV_BY_ROLE: Record<string, NavEntry[]> = {
         { id: 'admin-reg-reports', label: 'REGISTRATION REPORTS', icon: FileText },
       ],
     },
+    { id: 'my-profile', label: 'MY PROFILE', icon: UserCog },
   ],
   organizer: [
     { id: 'org-dashboard', label: 'DASHBOARD', icon: LayoutDashboard },
@@ -94,6 +100,7 @@ const NAV_BY_ROLE: Record<string, NavEntry[]> = {
         { id: 'org-reports', label: 'EVENT REPORTS', icon: BarChart3 },
       ],
     },
+    { id: 'my-profile', label: 'MY PROFILE', icon: UserCog },
   ],
   student: [
     { id: 'stu-listing', label: 'EVENT LISTING', icon: Calendar },
@@ -127,7 +134,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setCollapsed,
   onOpenLogin,
   onLogout,
-  onSwitchUser,
+  onOpenGuide,
+  highlightModule,
 }) => {
   const [profileDropdownOpen, setProfileDropdownOpen] = React.useState(false);
   const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>({});
@@ -135,15 +143,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const role = currentUser?.role || 'admin';
   const navEntries = NAV_BY_ROLE[role] ?? NAV_BY_ROLE.admin;
 
-  // Keep the dropdown that holds the active module expanded
+  // Keep the dropdown that holds the active (or guide-highlighted) module expanded
   React.useEffect(() => {
-    const activeGroup = navEntries.find(
-      (entry) => isGroup(entry) && entry.children.some((child) => child.id === activeModule)
-    );
-    if (activeGroup && isGroup(activeGroup)) {
-      setOpenGroups((prev) => ({ ...prev, [activeGroup.key]: true }));
+    for (const target of [activeModule, highlightModule]) {
+      const group = navEntries.find((entry) => isGroup(entry) && entry.children.some((child) => child.id === target));
+      if (group && isGroup(group)) {
+        setOpenGroups((prev) => ({ ...prev, [group.key]: true }));
+      }
     }
-  }, [activeModule, role]);
+  }, [activeModule, highlightModule, role]);
 
   const getModuleSectionTitle = () => {
     if (role === 'admin') return 'ADMIN MODULES';
@@ -158,6 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const renderLeaf = (item: NavLeaf, nested = false) => {
     const Icon = item.icon;
     const isActive = activeModule === item.id;
+    const isHighlighted = highlightModule === item.id;
     return (
       <button
         key={item.id}
@@ -165,7 +174,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         title={collapsed ? item.label : undefined}
         className={`relative w-full flex items-center gap-3.5 text-left font-bold tracking-wide uppercase transition-colors ${
           collapsed ? 'justify-center py-3' : nested ? 'pl-14 pr-6 py-2 text-[11px]' : 'px-6 py-3 text-[13px]'
-        } ${isActive ? 'text-[#FFC600]' : 'text-[#d3ecd9] hover:text-white hover:bg-white/5'}`}
+        } ${isActive ? 'text-[#FFC600]' : 'text-[#d3ecd9] hover:text-white hover:bg-white/5'} ${
+          isHighlighted ? 'guide-highlight' : ''
+        }`}
       >
         {isActive && <ActiveBar />}
         {(!nested || collapsed) && <Icon size={18} className="shrink-0" />}
@@ -201,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`no-print sticky top-0 h-screen bg-cmu-pattern text-white flex flex-col shrink-0 transition-all duration-300 z-30 ${
+      className={`no-print sticky top-0 h-screen bg-app-pattern text-white flex flex-col shrink-0 transition-all duration-300 z-30 ${
         collapsed ? 'w-20' : 'w-64 lg:w-72'
       }`}
     >
@@ -212,18 +223,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         }`}
       >
         <div className="flex items-center gap-3 overflow-hidden">
-          <img
-            src="/cmu-logo.png"
-            alt="CMU logo"
-            className={`logo-tilt ${collapsed ? 'w-8 h-8' : 'w-11 h-11'} object-contain shrink-0`}
-          />
+          <BrandLogo className={collapsed ? 'w-8 h-8' : 'w-11 h-11'} iconSize={collapsed ? 18 : 24} />
           {!collapsed && (
             <div className="flex flex-col truncate">
-              <span className="font-serif-cmu font-bold text-white text-xl leading-none">CMU Event</span>
-              <span className="text-[9px] font-black text-[#FFC600] tracking-[0.2em] uppercase leading-tight mt-1">
-                Registration &amp;
-                <br />
-                Evaluation
+              <span className="font-serif-app font-bold text-white text-xl leading-none truncate">{APP_NAME}</span>
+              <span className="text-[9px] font-black text-[#FFC600] tracking-[0.2em] uppercase leading-tight mt-1 whitespace-pre-line">
+                {APP_TAGLINE.replace(' & ', ' &\n')}
               </span>
             </div>
           )}
@@ -262,30 +267,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <button
               onClick={() => {
-                onSwitchUser('admin');
+                setActiveModule(role === 'student' ? 'stu-profile' : 'my-profile');
                 setProfileDropdownOpen(false);
               }}
-              className="w-full text-left px-2.5 py-1.5 rounded hover:bg-white/10 text-white/90"
+              className="w-full text-left px-2.5 py-1.5 rounded hover:bg-white/10 text-white/90 flex items-center gap-1.5"
             >
-              Administrator Scope
+              <UserCog size={13} />
+              My Profile
             </button>
             <button
               onClick={() => {
-                onSwitchUser('organizer1');
+                onOpenGuide();
                 setProfileDropdownOpen(false);
               }}
-              className="w-full text-left px-2.5 py-1.5 rounded hover:bg-white/10 text-white/90"
+              className="w-full text-left px-2.5 py-1.5 rounded hover:bg-white/10 text-white/90 flex items-center gap-1.5"
             >
-              Event Organizer Scope
-            </button>
-            <button
-              onClick={() => {
-                onSwitchUser('student1');
-                setProfileDropdownOpen(false);
-              }}
-              className="w-full text-left px-2.5 py-1.5 rounded hover:bg-white/10 text-white/90"
-            >
-              Student / Participant Scope
+              <HelpCircle size={13} />
+              Getting Started Guide
             </button>
             <button
               onClick={() => {
@@ -309,7 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center gap-3 overflow-hidden">
             <div className="flex flex-col items-center shrink-0">
               <div className="w-10 h-10 rounded-full bg-[#00491E] border border-[#FFC600] text-white flex items-center justify-center font-bold text-sm">
-                {currentUser?.full_name ? currentUser.full_name[0].toUpperCase() : 'M'}
+                {currentUser?.full_name ? currentUser.full_name[0].toUpperCase() : '?'}
               </div>
               <span className="text-[8px] font-black text-emerald-400 uppercase tracking-wide leading-none mt-1">
                 ONLINE
@@ -319,13 +317,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!collapsed && (
               <div className="truncate">
                 <div className="text-sm font-bold text-white truncate">
-                  {currentUser?.full_name || 'Maria Dela Cruz'}
+                  {currentUser?.full_name}
                 </div>
                 <div className="text-[11px] text-white/70 truncate">
-                  {currentUser?.email || 'admin@cmu.edu.ph'}
+                  {currentUser?.email}
                 </div>
                 <div className="text-[10px] font-black text-[#FFC600] tracking-wider uppercase mt-0.5">
-                  {currentUser?.role || 'ADMIN'}
+                  {currentUser?.role === 'student' ? 'Student / Participant' : currentUser?.role}
                 </div>
               </div>
             )}

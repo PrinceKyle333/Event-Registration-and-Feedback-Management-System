@@ -92,10 +92,10 @@ export const AttendanceRosterModal: React.FC<AttendanceRosterModalProps> = ({
         {/* Header */}
         <div className="bg-[#00491E] text-white px-6 py-4 shrink-0 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-amber-300 tracking-wider uppercase font-sans-cmu">
+            <div className="text-[11px] font-semibold text-amber-300 tracking-wider uppercase font-sans-app">
               Event Attendance & Participant Roster
             </div>
-            <h2 className="text-lg font-bold font-serif-cmu mt-0.5">
+            <h2 className="text-lg font-bold font-serif-app mt-0.5">
               {event?.event_name || 'Loading Event...'}
             </h2>
             <div className="text-xs text-stone-200 flex items-center gap-2 mt-0.5">

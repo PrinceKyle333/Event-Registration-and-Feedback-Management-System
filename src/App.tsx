@@ -20,10 +20,11 @@ import { StudentRegistrationsView } from './components/StudentRegistrationsView'
 import { StudentPortal } from './components/StudentPortal';
 import { LoginModal } from './components/LoginModal';
 import { LandingPage } from './components/LandingPage';
+import { HelpGuide, PageFaq, shouldShowGuide } from './components/HelpGuide';
 import { api, setAuthUserId, setAuthToken, getAuthToken } from './services/api';
 import { EventItem, User, Registration, AdminDashboardStats } from './types';
 
-const SESSION_KEY = 'cmu-event-token'; // stores the JWT so a refresh keeps you signed in
+const SESSION_KEY = 'event-portal-token'; // stores the JWT so a refresh keeps you signed in
 
 const homeModuleFor = (role: User['role']) =>
   role === 'admin' ? 'admin-dashboard' : role === 'organizer' ? 'org-dashboard' : 'stu-listing';
@@ -51,6 +52,10 @@ export default function App() {
   const [activeSurveyEvent, setActiveSurveyEvent] = useState<EventItem | null>(null);
   const [activeRosterEventId, setActiveRosterEventId] = useState<number | null>(null);
   const [reportEventId, setReportEventId] = useState<number | undefined>(undefined);
+
+  // Help: getting-started guide (auto-opens on a user's first sign-in) and the page it points at
+  const [showGuide, setShowGuide] = useState(false);
+  const [highlightModule, setHighlightModule] = useState<string | null>(null);
 
   useEffect(() => {
     initApp();
@@ -96,6 +101,7 @@ export default function App() {
       /* session just won't survive a refresh */
     }
     setActiveModule(homeModuleFor(user.role));
+    setShowGuide(shouldShowGuide(user.user_id));
     loadUserRegistrations(user.user_id);
     loadStats();
     loadEvents();
@@ -132,18 +138,10 @@ export default function App() {
     }
   };
 
-  const handleSwitchUser = async (username: string) => {
-    try {
-      const pwd = username === 'admin' ? 'admin123' : username === 'organizer1' ? 'organizer123' : 'student123';
-      const res = await api.login(username, pwd);
-      startSession(res.user, `Signed in as ${res.user.full_name} (${res.user.role.toUpperCase()})`);
-    } catch (err: any) {
-      alert('Failed to switch role: ' + err.message);
-    }
-  };
-
   const handleLogout = () => {
     setCurrentUser(null);
+    setShowGuide(false);
+    setHighlightModule(null);
     setAuthUserId(null);
     setAuthToken(null);
     setMyRegistrations([]);
@@ -175,7 +173,7 @@ export default function App() {
   const handleApproveEvent = async (eventId: number) => {
     try {
       await api.setEventApproval(eventId, 'approved');
-      setBannerNotice('Event proposal approved and published to university registry!');
+      setBannerNotice('Event proposal approved and published!');
       setTimeout(() => setBannerNotice(null), 3500);
       loadEvents();
       loadStats();
@@ -221,15 +219,12 @@ export default function App() {
   if (!currentUser) {
     if (loading) return <div className="min-h-screen bg-[#EEF2F6]" />;
     return (
-      <LandingPage
-        onLoginSuccess={(u) => startSession(u, `Welcome, ${u.full_name}`)}
-        onQuickLogin={handleSwitchUser}
-      />
+      <LandingPage onLoginSuccess={(u) => startSession(u, `Welcome, ${u.full_name}`)} />
     );
   }
 
   return (
-    <div className="min-h-screen flex bg-[#EEF2F6] font-sans-cmu text-stone-800 antialiased selection:bg-[#FFC600] selection:text-stone-950">
+    <div className="min-h-screen flex bg-[#EEF2F6] font-sans-app text-stone-800 antialiased selection:bg-[#FFC600] selection:text-stone-950">
       {/* 1. LEFT SIDEBAR (Matching screenshot layout, logo, modules, user card) */}
       <Sidebar
         currentUser={currentUser}
@@ -239,7 +234,8 @@ export default function App() {
         setCollapsed={setSidebarCollapsed}
         onOpenLogin={() => setIsLoginOpen(true)}
         onLogout={handleLogout}
-        onSwitchUser={handleSwitchUser}
+        onOpenGuide={() => setShowGuide(true)}
+        highlightModule={highlightModule}
       />
 
       {/* 2. MAIN CONTENT AREA */}
@@ -247,7 +243,8 @@ export default function App() {
         {/* Top Header Bar (Matching screenshot) */}
         <TopBar
           currentUser={currentUser}
-          onSwitchUser={handleSwitchUser}
+          onOpenGuide={() => setShowGuide(true)}
+          onOpenFaq={() => document.getElementById('page-faq')?.scrollIntoView({ behavior: 'smooth' })}
         />
 
         {/* Global Banner Notification */}
@@ -431,8 +428,39 @@ export default function App() {
               events={events}
             />
           )}
+
+          {/* 7. MY PROFILE (administrators and organizers; students use stu-profile) */}
+          {activeModule === 'my-profile' && (
+            <StudentPortal
+              currentUser={currentUser}
+              activeSubModule="profile"
+              events={events}
+              myRegistrations={myRegistrations}
+              onOpenEvaluation={handleOpenEvaluation}
+              onSelectEvent={(e) => setSelectedEvent(e)}
+              onRegister={handleRegister}
+              onViewReport={handleViewReport}
+              onProfileUpdated={(updatedUser) => {
+                setCurrentUser(updatedUser);
+                setBannerNotice('Account profile updated successfully');
+                setTimeout(() => setBannerNotice(null), 3000);
+              }}
+            />
+          )}
+
+          {/* Help: questions and answers for the current page */}
+          <PageFaq module={activeModule} />
         </main>
       </div>
+
+      {showGuide && (
+        <HelpGuide
+          user={currentUser}
+          onClose={() => setShowGuide(false)}
+          onNavigate={(mod) => setActiveModule(mod)}
+          onHighlight={setHighlightModule}
+        />
+      )}
 
       {/* MODALS */}
       <LoginModal

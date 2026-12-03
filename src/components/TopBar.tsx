@@ -1,20 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Shield, ChevronDown } from 'lucide-react';
+import { Bell, Shield, HelpCircle } from 'lucide-react';
 import { User, ActivityLog } from '../types';
 import { api } from '../services/api';
 import { timeAgo } from '../utils/time';
+import { APP_FULL_NAME, ORG_NAME } from '../config/brand';
 
 interface TopBarProps {
   currentUser: User | null;
-  onSwitchUser: (username: string) => void;
-  onOpenNotifications?: () => void;
+  onOpenGuide: () => void;
+  onOpenFaq: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
   currentUser,
-  onSwitchUser,
+  onOpenGuide,
+  onOpenFaq,
 }) => {
-  const [scopeDropdownOpen, setScopeDropdownOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<ActivityLog[]>([]);
   const [seenAt, setSeenAt] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const getWorkspaceTitle = () => {
     if (currentUser?.role === 'admin') return 'Administrator Panel Workspace';
     if (currentUser?.role === 'organizer') return 'Organizer Panel Workspace';
-    return 'Student Portal Workspace';
+    return 'Participant Portal Workspace';
   };
 
   const getRoleLabel = () => {
@@ -77,12 +79,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight leading-tight">
             {getWorkspaceTitle()}
           </h1>
-          <div className="text-xs font-black text-[#FFC600] tracking-wider uppercase font-sans-cmu mt-0.5">
-            CMU EVENT REGISTRATION & EVALUATION SYSTEM (BUKIDNON)
+          <div className="text-xs font-black text-[#FFC600] tracking-wider uppercase font-sans-app mt-0.5">
+            {ORG_NAME ? `${ORG_NAME} · ` : ''}{APP_FULL_NAME}
           </div>
         </div>
 
-        {/* Right: Notification Bell & Bypass Scope dropdown */}
+        {/* Right: notification bell, help menu, signed-in role */}
         <div className="flex items-center gap-4">
           {/* Notification bell */}
           <div className="relative">
@@ -133,66 +135,46 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
 
-          {/* BYPASS SCOPE Label & Pill Dropdown */}
-          <div className="flex items-center gap-2.5">
-            <span className="hidden sm:inline-block text-xs font-bold text-stone-200 tracking-wider uppercase font-mono">
-              BYPASS SCOPE:
-            </span>
+          {/* Help menu */}
+          <div className="relative">
+            <button
+              onClick={() => setHelpOpen(!helpOpen)}
+              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#FFC600] transition-colors"
+              title="Help"
+              aria-label="Help"
+            >
+              <HelpCircle size={19} />
+            </button>
+            {helpOpen && (
+              <div className="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-2xl border border-stone-200 text-stone-800 z-50 text-xs overflow-hidden py-1">
+                <button
+                  onClick={() => {
+                    onOpenGuide();
+                    setHelpOpen(false);
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-stone-50"
+                >
+                  <div className="font-bold text-stone-900">Getting started guide</div>
+                  <div className="text-[11px] text-stone-500">Step-by-step walkthrough for your role</div>
+                </button>
+                <button
+                  onClick={() => {
+                    onOpenFaq();
+                    setHelpOpen(false);
+                  }}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-stone-50 border-t border-stone-100"
+                >
+                  <div className="font-bold text-stone-900">FAQ for this page</div>
+                  <div className="text-[11px] text-stone-500">Common questions, answered</div>
+                </button>
+              </div>
+            )}
+          </div>
 
-            <div className="relative">
-              <button
-                onClick={() => setScopeDropdownOpen(!scopeDropdownOpen)}
-                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg text-xs font-bold transition-colors"
-              >
-                <Shield size={15} className="text-[#FFC600]" />
-                <span>{getRoleLabel()}</span>
-                <ChevronDown size={14} className="text-white/60" />
-              </button>
-
-              {scopeDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#003a17] border border-white/10 rounded-xl shadow-2xl py-1 text-xs text-white z-50 overflow-hidden">
-                  <div className="px-3 py-1.5 text-[10px] font-bold text-white/60 uppercase tracking-wider border-b border-white/10">
-                    Select Operating Role
-                  </div>
-                  <button
-                    onClick={() => {
-                      onSwitchUser('admin');
-                      setScopeDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 hover:bg-white/10 transition-colors flex items-center justify-between ${
-                      currentUser?.role === 'admin' ? 'text-[#FFC600] font-bold bg-white/5' : ''
-                    }`}
-                  >
-                    <span>Administrator</span>
-                    {currentUser?.role === 'admin' && <span>✓</span>}
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSwitchUser('organizer1');
-                      setScopeDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 hover:bg-white/10 transition-colors flex items-center justify-between ${
-                      currentUser?.role === 'organizer' ? 'text-[#FFC600] font-bold bg-white/5' : ''
-                    }`}
-                  >
-                    <span>Event Organizer</span>
-                    {currentUser?.role === 'organizer' && <span>✓</span>}
-                  </button>
-                  <button
-                    onClick={() => {
-                      onSwitchUser('student1');
-                      setScopeDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 hover:bg-white/10 transition-colors flex items-center justify-between ${
-                      currentUser?.role === 'student' ? 'text-[#FFC600] font-bold bg-white/5' : ''
-                    }`}
-                  >
-                    <span>Student / Participant</span>
-                    {currentUser?.role === 'student' && <span>✓</span>}
-                  </button>
-                </div>
-              )}
-            </div>
+          {/* Signed-in role (read-only) */}
+          <div className="hidden sm:flex items-center gap-2 bg-white/10 text-white px-4 py-2 rounded-lg text-xs font-bold">
+            <Shield size={15} className="text-[#FFC600]" />
+            <span>{getRoleLabel()}</span>
           </div>
         </div>
       </header>

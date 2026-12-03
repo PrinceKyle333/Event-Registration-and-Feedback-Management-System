@@ -16,12 +16,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   onEventCreated,
 }) => {
   const [eventName, setEventName] = useState('');
-  const [eventDate, setEventDate] = useState('2026-10-30');
-  const [department, setDepartment] = useState('College of Information Sciences and Computing');
-  const [venue, setVenue] = useState('CMU University Convention Center - Audio Visual Room');
+  // Defaults: one week from today, registration closing the night before
+  const defaultDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const defaultDeadline = `${new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10)}T23:59`;
+  const [eventDate, setEventDate] = useState(defaultDate);
+  const [department, setDepartment] = useState(currentUser?.college_department || '');
+  const [venue, setVenue] = useState('');
   const [startTime, setStartTime] = useState('08:30');
   const [endTime, setEndTime] = useState('17:00');
-  const [registrationDeadline, setRegistrationDeadline] = useState('2026-10-29T23:59');
+  const [registrationDeadline, setRegistrationDeadline] = useState(defaultDeadline);
   const [capacity, setCapacity] = useState(150);
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
@@ -67,13 +70,13 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full overflow-hidden border border-stone-200 my-6">
         <div className="bg-[#00491E] text-white px-6 py-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold font-serif-cmu text-amber-300">
-              Create New University Event
+            <h2 className="text-lg font-bold font-serif-app text-amber-300">
+              Create New Event
             </h2>
             <p className="text-xs text-stone-200 mt-0.5">
               {currentUser?.role === 'admin'
                 ? 'Admin creation · Automatically approved and published'
-                : 'Organizer submission · Will be reviewed by CISC Administration'}
+                : 'Organizer submission · Will be reviewed by an administrator'}
             </p>
           </div>
           <button onClick={onClose} className="text-stone-300 hover:text-white text-lg p-1">
@@ -97,7 +100,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               required
               value={eventName}
               onChange={(e) => setEventName(e.target.value)}
-              placeholder="e.g. BSIT Tech Colloquium 2026: REST Architectures"
+              placeholder="e.g. Annual Leadership Summit 2026"
               className="w-full px-3 py-2 text-xs border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#00491E]"
             />
           </div>
@@ -118,20 +121,16 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-stone-700 mb-1">
-                College / Department *
+                Department / Host Group *
               </label>
-              <select
+              <input
+                type="text"
+                required
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
+                placeholder="e.g. Marketing, Student Council, HR"
                 className="w-full px-3 py-2 text-xs border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#00491E]"
-              >
-                <option value="College of Information Sciences and Computing">College of Information Sciences & Computing</option>
-                <option value="Department of Information Technology">Department of Information Technology</option>
-                <option value="Department of Computer Science">Department of Computer Science</option>
-                <option value="College of Engineering">College of Engineering</option>
-                <option value="College of Agriculture">College of Agriculture</option>
-                <option value="University Student Council">University Student Council</option>
-              </select>
+              />
             </div>
           </div>
 
@@ -144,7 +143,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               required
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
-              placeholder="e.g. CMU Convention Center or CISC Lab 3"
+              placeholder="e.g. Main Hall, Conference Room B, or Online"
               className="w-full px-3 py-2 text-xs border border-stone-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#00491E]"
             />
           </div>

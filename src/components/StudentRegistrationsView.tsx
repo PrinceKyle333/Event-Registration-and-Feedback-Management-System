@@ -55,11 +55,11 @@ export const StudentRegistrationsView: React.FC<StudentRegistrationsViewProps> =
       {/* View Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-4">
         <div>
-          <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+          <h2 className="text-xl font-bold font-serif-app text-stone-900">
             My Event Registrations & Evaluation Status
           </h2>
-          <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-            Student: <strong className="text-stone-800">{currentUser.full_name}</strong> · ID: <span className="font-mono">{currentUser.student_id || '2023-BSIT-0428'}</span> ({currentUser.college_department || 'BSIT 4B'})
+          <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+            Student: <strong className="text-stone-800">{currentUser.full_name}</strong> · ID: <span className="font-mono">{currentUser.student_id || '—'}</span> ({currentUser.college_department || 'No department'})
           </p>
         </div>
 
@@ -83,11 +83,11 @@ export const StudentRegistrationsView: React.FC<StudentRegistrationsViewProps> =
         </div>
       ) : registrations.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-xl border border-stone-200 space-y-3">
-          <p className="text-sm font-serif-cmu text-stone-700">
-            You haven't registered for any Central Mindanao University events yet.
+          <p className="text-sm font-serif-app text-stone-700">
+            You haven't registered for any events yet.
           </p>
           <p className="text-xs text-stone-500 max-w-sm mx-auto">
-            Browse upcoming academic conferences, technical seminars, and IT symposiums to participate and earn evaluation points.
+            Browse upcoming events and register to participate.
           </p>
           <button
             onClick={onBrowseEvents}
@@ -117,7 +117,7 @@ export const StudentRegistrationsView: React.FC<StudentRegistrationsViewProps> =
                     <span className="font-mono tabular-nums">{evt.start_time.slice(0, 5)} - {evt.end_time.slice(0, 5)}</span>
                   </div>
 
-                  <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+                  <h3 className="text-base font-bold font-serif-app text-stone-900">
                     {evt.event_name}
                   </h3>
 

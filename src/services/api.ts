@@ -8,6 +8,7 @@ import {
   ActivityLog,
   EventReportRow,
   EventRanking,
+  DepartmentRegistrationStat,
 } from '../types';
 
 let currentUserId: number | null = null; // set after login
@@ -313,6 +314,12 @@ export const api = {
     return data.events;
   },
 
+  async getDepartmentStats(): Promise<Record<string, DepartmentRegistrationStat>> {
+    const res = await fetch('/api/reports/registrations', { headers: getHeaders() });
+    const data = await handleResponse<{ departmentStats: Record<string, DepartmentRegistrationStat> }>(res);
+    return data.departmentStats;
+  },
+
   async getEventRankings(): Promise<EventRanking[]> {
     const res = await fetch('/api/reports/rankings', { headers: getHeaders() });
     const data = await handleResponse<{ rankings: EventRanking[] }>(res);
@@ -329,8 +336,8 @@ export const api = {
     return handleResponse<{ notifications_seen_at: string }>(res);
   },
 
-  async resetDemoDatabase(): Promise<{ message: string }> {
-    const res = await fetch('/api/system/reset-demo', {
+  async resetDatabase(): Promise<{ message: string }> {
+    const res = await fetch('/api/system/reset', {
       method: 'POST',
       headers: getHeaders(),
     });

@@ -1,6 +1,5 @@
 import React from 'react';
 import { EventItem, User } from '../types';
-import fallbackCampusImg from '../assets/images/cmu_campus_landmark_1792726540611.jpg';
 
 interface EventDetailsModalProps {
   event: EventItem | null;
@@ -36,16 +35,18 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs overflow-y-auto">
       <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-stone-200 my-8">
         {/* Hero image header */}
-        <div className="relative h-56 w-full bg-stone-900">
-          <img
-            src={event.image_url || fallbackCampusImg}
-            alt={event.event_name}
-            className="w-full h-full object-cover opacity-85"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = fallbackCampusImg;
-            }}
-          />
+        <div className="relative h-56 w-full bg-app-pattern">
+          {event.image_url && !event.image_url.includes('/src/assets/images/') && (
+            <img
+              src={event.image_url}
+              alt={event.event_name}
+              className="w-full h-full object-cover opacity-85"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
           <button
             onClick={onClose}
@@ -60,7 +61,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
               <span aria-hidden="true">·</span>
               <span>{event.event_date}</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold font-serif-cmu leading-tight">
+            <h2 className="text-xl sm:text-2xl font-bold font-serif-app leading-tight">
               {event.event_name}
             </h2>
           </div>
@@ -113,7 +114,7 @@ export const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             <div className="flex items-start justify-between">
               <span className="text-stone-500">Organized By:</span>
               <span className="font-medium text-stone-800 text-right">
-                {event.organizer_name || 'Central Mindanao University'}
+                {event.organizer_name || 'Organizing Committee'}
               </span>
             </div>
             {event.registration_deadline && (

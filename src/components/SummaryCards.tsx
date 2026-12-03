@@ -22,7 +22,7 @@ export const SummaryCards: React.FC<{ cards: SummaryCard[] }> = ({ cards }) => (
         className="relative overflow-hidden bg-gradient-to-br from-[#00491E] via-[#013f19] to-[#002f12] text-white p-4 rounded-2xl border border-[#02681E] shadow-sm"
       >
         <span className="text-[10px] font-black text-emerald-200 uppercase tracking-wider block">{card.label}</span>
-        <span className={`text-2xl font-black font-sans-cmu tabular-nums mt-1 block ${TONE_CLASS[card.tone ?? 'white']}`}>
+        <span className={`text-2xl font-black font-sans-app tabular-nums mt-1 block ${TONE_CLASS[card.tone ?? 'white']}`}>
           {card.value}
         </span>
         {card.hint && <span className="text-[10px] text-emerald-300/80 block mt-0.5">{card.hint}</span>}

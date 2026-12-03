@@ -1,8 +1,9 @@
-# Central Mindanao University (CMU)
-## Web-Based Event Registration and Feedback Management System
-### BSIT 4B System Integration and Architecture (SIA) Project
+# Event Registration & Evaluation System
+### Web-based event registration, attendance and feedback management
 
-A complete, production-grade Web-Based Event Registration and Feedback Management System for Central Mindanao University (CMU), built to demonstrate REST API Integration connecting event lifecycle workflows: Creation, Administrative Approval, Student Registration, Attendance Check-in, 4-Section Dynamic Evaluation, and Comprehensive Statistical Reports.
+A complete event registration and feedback management system that any school, organization or company can use. It covers the whole event lifecycle: creation, administrative approval, participant registration, attendance check-in, a dynamic evaluation survey, and statistical reports with charts.
+
+The product name shown in the app defaults to **Event Portal**. Set `VITE_APP_NAME` and `VITE_ORG_NAME` in `.env` to show your own names.
 
 ---
 
@@ -11,28 +12,27 @@ A complete, production-grade Web-Based Event Registration and Feedback Managemen
 ### System Roles & Workflows
 - **Administrator**:
   - Secure role-based authentication with bcrypt password hashing.
-  - Approve or Reject event proposals submitted by organizers (with reason for rejection).
-  - Activate or Deactivate events for evaluation (`is_active`).
-  - Manage users (Students, Organizers, Administrators).
-  - Dynamic Survey Section and Question Management (CRUD).
-  - University-wide dashboard metrics, attendance rates, evaluation averages, and CSV / Printable Reports.
+  - Approve or reject event proposals submitted by organizers (with reason for rejection).
+  - Open or close events for evaluation (`is_active`).
+  - Manage users (participants, organizers, administrators), including password resets.
+  - Dynamic survey section and question management.
+  - Dashboard metrics and reports with pie/donut and bar charts, CSV export and printable reports.
 - **Event Organizer**:
-  - Propose and create events (with capacity, registration deadline, venue, schedule, department).
-  - Real-time registration participant roster.
-  - One-click Attendance recording (`Mark Present` / `Mark Absent`).
-  - View event feedback and section-by-section rating analytics for organized events.
+  - Propose and create events (capacity, registration deadline, venue, schedule, department).
+  - Real-time registration roster and one-click attendance (`Mark Present` / `Mark Absent`).
+  - Feedback charts and section-by-section rating analytics for their own events.
 - **Student / Participant**:
-  - Browse approved and active CMU events with search & department filtering.
-  - One-click Event Registration (enforces capacity limits & registration deadlines; prevents duplicates).
-  - My Events & Attendance tracker.
-  - Dynamic 4-Section Feedback Survey Submission (unlocked only for confirmed attendees; anonymous in reports; prevents duplicate submissions).
+  - Browse approved events and register (capacity limits and deadlines enforced; no duplicates).
+  - Track registrations and attendance.
+  - Submit the evaluation survey (only after attendance is confirmed; anonymous in reports; one per event).
 
-### 4-Section Survey & Evaluation Scale
-Dynamic survey questions fetched via REST API:
-1. **Section 1: Accommodation and Venue** (5 questions)
-2. **Section 2: Spokesperson / Speaker Evaluation** (5 questions)
-3. **Section 3: Food and Refreshments** (5 questions)
-4. **Section 4: Event Coordination and Overall Experience** (5 questions)
+### Built-in help
+- **Getting started guide**: a step-by-step walkthrough for each role opens on a user's first sign-in. Each step says what to click and has an "Open this page" button; the matching sidebar item pulses. Reopen it from the Help button (?) in the top bar or the profile menu.
+- **FAQ on every page**: questions and answers for the current page appear at the bottom; the start page has its own FAQ.
+- All help text lives in `src/help/helpContent.ts` and can be edited without touching the components.
+
+### Evaluation Survey & Scale
+New installations start with a default 4-section survey (Venue, Speaker, Food, Coordination; 5 questions each) that administrators can change in Survey Management.
 
 **Rating Scale & Interpretations**:
 - `1` – Very Poor (1.00–1.49: Very Unsatisfactory)
@@ -45,7 +45,7 @@ Dynamic survey questions fetched via REST API:
 
 ## 2. Technology Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React, Motion.
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React.
 - **Backend**: Node.js + Express REST API (`server.ts`), served on the same port as the Vite dev server.
 - **Database**: MySQL (or MariaDB, e.g. XAMPP) through `mysql2/promise` with parameterized queries and transactions (`server/repository.ts`).
 - **Security**: bcrypt password hashing (`bcryptjs`), JSON Web Tokens (`jsonwebtoken`), and role-based access control middleware (`server/auth.ts`).
@@ -68,7 +68,7 @@ cp .env.example .env
 ### Step 3: Start MySQL
 Start MySQL (XAMPP, MySQL Workbench, or a MySQL service). You do **not** need to import anything:
 on first start the server creates the `event_evaluation_system` database and tables from
-`database/event_evaluation_system.sql` and inserts the demo data.
+`database/event_evaluation_system.sql` and creates one starter account per role (no events or other sample data).
 
 > Upgrading from an older version? Drop the old database once so the new schema is created:
 > `DROP DATABASE event_evaluation_system;`
@@ -79,24 +79,30 @@ npm run dev
 ```
 Access the application at `http://localhost:3000`.
 
-To clear all data and reload the demo dataset at any time:
+To erase all data and return to the clean starting state (starter accounts + default survey) at any time:
 ```bash
 npm run db:reset
 ```
 
 ---
 
-## 4. Default Demo Accounts
+## 4. Starter Accounts
 
-| Role | Username | Password | Full Name |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` | Engr. Juan Dela Cruz |
-| **Organizer** | `organizer1` | `organizer123` | Prof. Maria Santos |
-| **Student** | `student1` | `student123` | Prince Kyle Christian Reston |
-| **Student 2** | `student2` | `student123` | Alyssa Jean Ramos |
-| **Student 3** | `student3` | `student123` | Joshua Dave Flores |
+A fresh database contains one account per role and nothing else:
 
-You can also use the **Quick Demo Role Switcher** in the top navigation or login page to test workflows instantly!
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| **Administrator** | `admin` | `Admin@2026` |
+| **Organizer** | `organizer` | `Organizer@2026` |
+| **Student / Participant** | `student` | `Student@2026` |
+
+Change these passwords after the first sign-in (**My Profile** / **Profile Management**). They are defined in `server/seed-data.ts`.
+
+Creating more accounts:
+- **Participants and organizers** can sign up themselves from the start page (**Sign In → Need a new account? Register here**).
+- **Administrators** (and any role) are created by an administrator in **User Management → + Add User Account**. Self sign-up can never create an administrator.
+
+Each account signs in to the pages of its own role; there is no role switching.
 
 ---
 
@@ -150,14 +156,14 @@ Organizers can only manage events they created.
 ### Dashboard, Reports & System
 | Method | Endpoint | Access | Purpose |
 | --- | --- | --- | --- |
-| GET | `/api/admin/dashboard` | Public | Campus-wide totals (no personal data) |
+| GET | `/api/admin/dashboard` | Public | System-wide totals (no personal data) |
 | GET | `/api/reports/events` | Admin (all), Organizer (own) | Per-event registrations, attendance, evaluations, average rating |
 | GET | `/api/reports/rankings` | Admin | Evaluated events ranked by overall mean |
 | GET | `/api/reports/registrations` | Admin | Registrations and attendance by department |
 | GET | `/api/reports/evaluations` | Admin | Evaluation count and average per event |
 | GET | `/api/activity`, PATCH `/api/activity/seen` | Logged in | Activity log / notifications for the user's scope |
 | GET | `/api/system/export-sql` | Admin | Download schema + live data as SQL |
-| POST | `/api/system/reset-demo` | Admin | Reload the demo dataset |
+| POST | `/api/system/reset` | Admin | Erase all data and restore the starter accounts and default survey |
 
 ---
 

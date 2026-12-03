@@ -112,10 +112,10 @@ export const SurveyFormModal: React.FC<SurveyFormModalProps> = ({
         {/* Header */}
         <div className="bg-[#00491E] text-white px-6 py-4 shrink-0 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-amber-300 tracking-wider uppercase font-sans-cmu">
-              Central Mindanao University · Event Evaluation Form
+            <div className="text-[11px] font-semibold text-amber-300 tracking-wider uppercase font-sans-app">
+              Event Evaluation Form
             </div>
-            <h2 className="text-lg sm:text-xl font-bold font-serif-cmu text-white mt-0.5">
+            <h2 className="text-lg sm:text-xl font-bold font-serif-app text-white mt-0.5">
               {event.event_name}
             </h2>
             <p className="text-xs text-stone-200">
@@ -156,11 +156,11 @@ export const SurveyFormModal: React.FC<SurveyFormModalProps> = ({
               <div className="w-14 h-14 bg-emerald-100 text-emerald-800 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">
                 ✓
               </div>
-              <h3 className="text-lg font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-lg font-bold font-serif-app text-stone-900">
                 Evaluation Submitted Successfully!
               </h3>
               <p className="text-xs text-stone-600 max-w-md mx-auto">
-                Thank you for contributing your feedback. Your anonymous responses help Central Mindanao University continually enhance event quality and academic standards.
+                Thank you for contributing your feedback. Your anonymous responses help the organizers continually improve future events.
               </p>
             </div>
           ) : loading ? (
@@ -187,7 +187,7 @@ export const SurveyFormModal: React.FC<SurveyFormModalProps> = ({
               {sections.map((section, sIdx) => (
                 <div key={section.section_id} className="space-y-4">
                   <div className="border-b border-stone-200 pb-2">
-                    <h3 className="text-sm font-bold text-[#00491E] font-serif-cmu">
+                    <h3 className="text-sm font-bold text-[#00491E] font-serif-app">
                       Section {sIdx + 1}: {section.section_name}
                     </h3>
                     {section.section_description && (
@@ -248,11 +248,11 @@ export const SurveyFormModal: React.FC<SurveyFormModalProps> = ({
 
               {/* Optional Comments */}
               <div className="space-y-2 pt-2 border-t border-stone-200">
-                <label className="block text-xs font-bold text-stone-800 font-serif-cmu">
+                <label className="block text-xs font-bold text-stone-800 font-serif-app">
                   Qualitative Feedback & Suggestions (Optional)
                 </label>
                 <p className="text-xs text-stone-500">
-                  Please share any specific observations, highlights, or recommendations for future university events.
+                  Please share any specific observations, highlights, or recommendations for future events.
                 </p>
                 <textarea
                   rows={3}

@@ -4,6 +4,7 @@ import { User, AdminDashboardStats, EventItem, ActivityLog, EventReportRow } fro
 import { api } from '../services/api';
 import { timeAgo } from '../utils/time';
 import { SummaryCards } from './SummaryCards';
+import { ChartCard, DonutChart, BarList, attendanceSlices, STATUS_COLORS } from './Charts';
 
 interface DashboardOverviewProps {
   currentUser: User | null;
@@ -74,7 +75,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight font-sans-cmu">{currentUser?.full_name}</h2>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight font-sans-app">{currentUser?.full_name}</h2>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-stone-200 pt-1">
               <div className="flex items-center gap-1.5">
                 <Shield size={14} className="text-amber-400" />
@@ -128,6 +129,52 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           },
         ]}
       />
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <ChartCard title="Events by approval status">
+          <DonutChart
+            centerLabel="Events"
+            emptyMessage="No events yet. Create one from Event Management."
+            slices={[
+              { label: 'Approved', value: stats?.approved_events ?? 0, color: STATUS_COLORS.good },
+              { label: 'Pending', value: stats?.pending_approvals ?? 0, color: STATUS_COLORS.warning },
+              {
+                label: 'Rejected',
+                value: Math.max((stats?.total_events ?? 0) - (stats?.approved_events ?? 0) - (stats?.pending_approvals ?? 0), 0),
+                color: STATUS_COLORS.critical,
+              },
+            ]}
+          />
+        </ChartCard>
+        <ChartCard title="Attendance breakdown" subtitle="All registrations">
+          <DonutChart
+            centerLabel="Registrations"
+            emptyMessage="No registrations yet."
+            slices={attendanceSlices(
+              stats?.total_registrations ?? 0,
+              totalAttended,
+              eventReport.reduce((acc, r) => acc + (r.absent_count ?? 0), 0)
+            )}
+          />
+        </ChartCard>
+        <ChartCard title="Top rated events" subtitle="Average evaluation score (1–5)" className="md:col-span-2 xl:col-span-1">
+          <BarList
+            max={5}
+            emptyMessage="No evaluations submitted yet."
+            rows={eventReport
+              .filter((r) => r.average_rating !== null && r.evaluation_count > 0)
+              .sort((a, b) => (b.average_rating ?? 0) - (a.average_rating ?? 0))
+              .slice(0, 6)
+              .map((r) => ({
+                label: r.event_name,
+                value: r.average_rating ?? 0,
+                display: (r.average_rating ?? 0).toFixed(2),
+                detail: `${(r.average_rating ?? 0).toFixed(2)} / 5 from ${r.evaluation_count} evaluations`,
+              }))}
+          />
+        </ChartCard>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left column */}
@@ -213,6 +260,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
+                  {recentLogins.length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="py-6 px-5 text-center text-stone-400">No sign-ins recorded yet.</td>
+                    </tr>
+                  )}
                   {recentLogins.map((u) => (
                     <tr key={u.user_id} className="hover:bg-stone-50/60 transition-colors">
                       <td className="py-3 px-5">

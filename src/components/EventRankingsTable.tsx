@@ -19,7 +19,7 @@ export const EventRankingsTable: React.FC = () => {
     <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-3">
       <div className="flex items-center gap-2">
         <Trophy className="w-4 h-4 text-[#00491E]" />
-        <h4 className="font-bold text-sm font-serif-cmu text-stone-900">Event Rankings</h4>
+        <h4 className="font-bold text-sm font-serif-app text-stone-900">Event Rankings</h4>
         <span className="text-[11px] text-stone-500">Evaluated events ranked by overall mean rating</span>
       </div>
       {error && <div className="text-xs text-rose-700">{error}</div>}

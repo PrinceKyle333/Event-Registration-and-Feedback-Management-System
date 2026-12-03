@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { EventItem, SurveySection, User } from '../types';
+import { EventItem, SurveySection, User, DepartmentRegistrationStat } from '../types';
 import {
   Users,
   ShieldCheck,
@@ -18,6 +18,7 @@ import {
 import { EvaluationReportView } from './EvaluationReportView';
 import { EventRankingsTable } from './EventRankingsTable';
 import { SummaryCards, SummaryCard, SubTabBar, SubTab } from './SummaryCards';
+import { ChartCard, DonutChart, BarList, attendanceSlices, STATUS_COLORS, SERIES_COLORS } from './Charts';
 
 interface AdminPanelProps {
   currentUser: User;
@@ -41,6 +42,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [events, setEvents] = useState<EventItem[]>([]);
   const [sections, setSections] = useState<SurveySection[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [departmentStats, setDepartmentStats] = useState<Record<string, DepartmentRegistrationStat>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<'admin' | 'organizer' | 'student'>('student');
   const [newStudentId, setNewStudentId] = useState('');
-  const [newDept, setNewDept] = useState('BSIT 4B');
+  const [newDept, setNewDept] = useState('');
   const [creatingUser, setCreatingUser] = useState(false);
 
   useEffect(() => {
@@ -76,14 +78,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [eventsData, sectionsData, usersData] = await Promise.all([
+      const [eventsData, sectionsData, usersData, deptData] = await Promise.all([
         api.getEvents({ all: true }),
         api.getSurveySections(),
         api.getUsers(),
+        api.getDepartmentStats(),
       ]);
       setEvents(eventsData);
       setSections(sectionsData);
       setUsers(usersData);
+      setDepartmentStats(deptData);
+      if (sectionsData.length > 0 && !sectionsData.some((sec) => sec.section_id === selectedSectionId)) {
+        setSelectedSectionId(sectionsData[0].section_id);
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to load administration data');
     } finally {
@@ -105,7 +112,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleReject = async (eventId: number) => {
     const reason = window.prompt(
       'Enter reason for rejecting event proposal:',
-      'Schedule conflicts with university examination period.'
+      'Schedule conflicts with another scheduled activity.'
     );
     if (reason === null) return;
 
@@ -155,6 +162,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       setTimeout(() => setActionSuccess(null), 3000);
     } catch (err: any) {
       setError(err.message || 'Failed to update user status');
+    }
+  };
+
+  const handleResetPassword = async (u: User) => {
+    const pwd = window.prompt(`Enter a new temporary password for ${u.full_name} (at least 6 characters):`);
+    if (pwd === null) return;
+    if (pwd.length < 6) {
+      setError('Password must be at least 6 characters long');
+      return;
+    }
+    try {
+      await api.updateUser(u.user_id, { passwordPlain: pwd });
+      setActionSuccess(`Password reset for ${u.full_name}. Share the new password with them securely.`);
+      setTimeout(() => setActionSuccess(null), 4000);
+    } catch (err: any) {
+      setError(err.message || 'Failed to reset password');
     }
   };
 
@@ -233,6 +256,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const totalAttended = events.reduce((acc, e) => acc + e.attended_count, 0);
   const totalEvaluations = events.reduce((acc, e) => acc + e.evaluation_count, 0);
   const allQuestions = sections.flatMap((sec) => sec.questions);
+  const departmentRows = Object.entries(departmentStats)
+    .map(([department, d]) => ({ department, ...d }))
+    .sort((a, b) => b.total_registered - a.total_registered);
+  const totalAbsent = departmentRows.reduce((acc, d) => acc + (d.total_absent || 0), 0);
 
   // Sibling pages of each sidebar dropdown; only the current group's tabs are shown
   const tabGroups: SubTab<AdminSubTab>[][] = [
@@ -299,11 +326,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-4">
         <div>
-          <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+          <h2 className="text-xl font-bold font-serif-app text-stone-900">
             Administrator Control Center
           </h2>
-          <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-            Admin: <strong className="text-stone-800">{currentUser.full_name}</strong> · Dean, CISC / System Architect
+          <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+            Admin: <strong className="text-stone-800">{currentUser.full_name}</strong> · System Administrator
           </p>
         </div>
 
@@ -338,11 +365,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
-                Central Mindanao University Administrative Overview
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
+                Administrative Overview
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                Executive monitoring of university-wide events, student participation, and institutional survey rubrics.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                Monitoring of all events, participant registrations, and evaluation surveys.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -362,7 +389,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-amber-950 flex items-center gap-1.5">
                       <ShieldCheck size={16} className="text-amber-700" />
-                      Pending Dean Approval Queue ({pendingEvents.length})
+                      Pending Approval Queue ({pendingEvents.length})
                     </span>
                     <button
                       onClick={() => setActiveSubTab('approval')}
@@ -405,8 +432,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
                 <div className="p-4 border-b border-stone-200 flex items-center justify-between">
-                  <h4 className="font-bold text-sm font-serif-cmu text-stone-900">
-                    Live University Events
+                  <h4 className="font-bold text-sm font-serif-app text-stone-900">
+                    Latest Events
                   </h4>
                   <button
                     onClick={() => setActiveSubTab('events')}
@@ -416,6 +443,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </button>
                 </div>
                 <div className="divide-y divide-stone-100">
+                  {events.length === 0 && (
+                    <p className="p-5 text-xs text-stone-400">No events yet. Use "Create Event" to publish the first one.</p>
+                  )}
                   {events.slice(0, 5).map((evt) => (
                     <div key={evt.event_id} className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-stone-50/70">
                       <div>
@@ -448,9 +478,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
 
             <div className="space-y-4">
+              <ChartCard title="Events by approval status">
+                <DonutChart
+                  centerLabel="Events"
+                  emptyMessage="No events yet."
+                  slices={[
+                    { label: 'Approved', value: events.filter((e) => e.approval_status === 'approved').length, color: STATUS_COLORS.good },
+                    { label: 'Pending', value: pendingEvents.length, color: STATUS_COLORS.warning },
+                    { label: 'Rejected', value: events.filter((e) => e.approval_status === 'rejected').length, color: STATUS_COLORS.critical },
+                  ]}
+                />
+              </ChartCard>
+              <ChartCard title="Accounts by role">
+                <DonutChart
+                  centerLabel="Accounts"
+                  slices={[
+                    { label: 'Students / participants', value: users.filter((u) => u.role === 'student').length, color: SERIES_COLORS[0] },
+                    { label: 'Organizers', value: users.filter((u) => u.role === 'organizer').length, color: SERIES_COLORS[1] },
+                    { label: 'Administrators', value: users.filter((u) => u.role === 'admin').length, color: SERIES_COLORS[2] },
+                  ]}
+                />
+              </ChartCard>
               <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-3">
-                <h4 className="font-bold text-sm font-serif-cmu text-stone-900 border-b border-stone-100 pb-2">
-                  System Architecture Quick Links
+                <h4 className="font-bold text-sm font-serif-app text-stone-900 border-b border-stone-100 pb-2">
+                  Quick Links
                 </h4>
                 <div className="space-y-2 text-xs">
                   <button
@@ -465,7 +516,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     className="w-full text-left p-3 rounded-xl bg-stone-50 hover:bg-stone-100 border border-stone-200 flex items-center justify-between"
                   >
                     <span className="font-bold text-stone-800">📝 Configure Survey Rubrics</span>
-                    <span className="text-[10px] text-stone-500">4 Sections</span>
+                    <span className="text-[10px] text-stone-500">{sections.length} Sections</span>
                   </button>
                   <button
                     onClick={() => setActiveSubTab('eval-reports')}
@@ -486,11 +537,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 User Management Directory
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                Create, view, edit, deactivate, and manage university accounts across roles.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                Create, view, deactivate, and manage accounts across all roles.
               </p>
             </div>
             <button
@@ -511,7 +562,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     <th className="py-3 px-5">Username</th>
                     <th className="py-3 px-5">Email</th>
                     <th className="py-3 px-5">Role</th>
-                    <th className="py-3 px-5">Academic Office / ID</th>
+                    <th className="py-3 px-5">Department / ID</th>
                     <th className="py-3 px-5">Status</th>
                     <th className="py-3 px-5 text-right">Actions</th>
                   </tr>
@@ -551,7 +602,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {u.status === 'inactive' ? 'Deactivated' : 'Active'}
                         </span>
                       </td>
-                      <td className="py-3.5 px-5 text-right">
+                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <button
+                          onClick={() => handleResetPassword(u)}
+                          className="px-2.5 py-1 mr-1.5 text-[11px] font-bold rounded bg-amber-50 text-amber-900 hover:bg-amber-100"
+                        >
+                          Reset Password
+                        </button>
                         <button
                           onClick={() => handleToggleUserStatus(u.user_id)}
                           className={`px-2.5 py-1 text-[11px] font-bold rounded ${
@@ -576,10 +633,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {activeSubTab === 'approval' && (
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
-            <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+            <h3 className="text-base font-bold font-serif-app text-stone-900">
               Event Approval & Verification Queue
             </h3>
-            <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+            <p className="text-xs text-stone-500 font-sans-app mt-0.5">
               Review event proposals submitted by organizers. Authorize or reject before student registration begins.
             </p>
           </div>
@@ -633,7 +690,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         Rejected
                       </span>
                     )}
-                    <h4 className="text-base font-bold font-serif-cmu text-stone-900 mt-1">
+                    <h4 className="text-base font-bold font-serif-app text-stone-900 mt-1">
                       {pe.event_name}
                     </h4>
                     <div className="text-xs text-stone-500 flex flex-wrap gap-x-3 gap-y-1">
@@ -692,11 +749,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Event Management & Evaluation Controls
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                Toggle evaluation open/closed (is_active), view participant rosters, or delete completed events.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                Open or close evaluations, view participant rosters, or delete completed events.
               </p>
             </div>
             <button
@@ -722,6 +779,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
+                  {events.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-stone-400">
+                        No events yet. Click "+ Create Event" to add one.
+                      </td>
+                    </tr>
+                  )}
                   {events.map((evt) => (
                     <tr key={evt.event_id} className="hover:bg-stone-50/60">
                       <td className="py-3.5 px-5">
@@ -797,11 +861,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {activeSubTab === 'surveys' && (
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs">
-            <h3 className="text-base font-bold font-serif-cmu text-stone-900 mb-1">
+            <h3 className="text-base font-bold font-serif-app text-stone-900 mb-1">
               Survey Section & Question Builder
             </h3>
-            <p className="text-xs text-stone-500 font-sans-cmu mb-4">
-              Add, modify, and manage questions for Accommodation, Speaker, Food, and Coordination sections.
+            <p className="text-xs text-stone-500 font-sans-app mb-4">
+              Add, modify, and manage the questions attendees answer when evaluating an event.
             </p>
 
             <form onSubmit={handleAddQuestion} className="flex flex-col sm:flex-row gap-3 pt-3 border-t border-stone-100">
@@ -845,7 +909,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div key={section.section_id} className="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
                 <div className="p-4 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
                   <div>
-                    <h4 className="text-xs font-bold font-serif-cmu text-[#00491E] uppercase">
+                    <h4 className="text-xs font-bold font-serif-app text-[#00491E] uppercase">
                       Section {idx + 1}: {section.section_name}
                     </h4>
                     <span className="text-[11px] text-stone-500">
@@ -895,13 +959,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
-                University Registration & Attendance Statistics
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
+                Registration & Attendance Statistics
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                Attendance rate metrics, turnout counts, and participation data for all departments.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                Live attendance rates, turnout counts, and participation data for every department.
               </p>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <ChartCard title="Attendance breakdown" subtitle="All registrations across every event">
+              <DonutChart
+                slices={attendanceSlices(totalRegistrations, totalAttended, totalAbsent)}
+                centerLabel="Registrations"
+                emptyMessage="No registrations yet. Data appears once participants register for events."
+              />
+            </ChartCard>
+            <ChartCard title="Registrations by department" subtitle="Based on the department of each event">
+              <BarList
+                rows={departmentRows
+                  .filter((d) => d.total_registered > 0)
+                  .map((d) => ({
+                    label: d.department,
+                    value: d.total_registered,
+                    detail: `${d.total_registered} registered, ${d.total_attended} attended`,
+                  }))}
+                emptyMessage="No registrations yet."
+              />
+            </ChartCard>
           </div>
 
           <div className="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
@@ -909,53 +995,33 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-stone-200 text-stone-500 font-black uppercase bg-stone-50/70">
-                    <th className="py-3 px-5">Department / College</th>
+                    <th className="py-3 px-5">Department</th>
                     <th className="py-3 px-5">Total Registered</th>
                     <th className="py-3 px-5">Confirmed Present</th>
-                    <th className="py-3 px-5">Turnout Rate</th>
-                    <th className="py-3 px-5 text-right">Status</th>
+                    <th className="py-3 px-5">Absent</th>
+                    <th className="py-3 px-5 text-right">Turnout Rate</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  <tr className="hover:bg-stone-50/60">
-                    <td className="py-3.5 px-5 font-bold text-stone-900">
-                      College of Information Sciences and Computing
-                    </td>
-                    <td className="py-3.5 px-5 font-mono">180 students</td>
-                    <td className="py-3.5 px-5 font-mono text-emerald-700 font-bold">165 attended</td>
-                    <td className="py-3.5 px-5 font-mono font-bold text-[#00491E]">91.6%</td>
-                    <td className="py-3.5 px-5 text-right">
-                      <span className="whitespace-nowrap text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[10px] font-bold">
-                        Excellent
-                      </span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-stone-50/60">
-                    <td className="py-3.5 px-5 font-bold text-stone-900">
-                      College of Engineering
-                    </td>
-                    <td className="py-3.5 px-5 font-mono">120 students</td>
-                    <td className="py-3.5 px-5 font-mono text-emerald-700 font-bold">98 attended</td>
-                    <td className="py-3.5 px-5 font-mono font-bold text-[#00491E]">81.7%</td>
-                    <td className="py-3.5 px-5 text-right">
-                      <span className="whitespace-nowrap text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[10px] font-bold">
-                        Very Satisfactory
-                      </span>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-stone-50/60">
-                    <td className="py-3.5 px-5 font-bold text-stone-900">
-                      College of Agriculture
-                    </td>
-                    <td className="py-3.5 px-5 font-mono">95 students</td>
-                    <td className="py-3.5 px-5 font-mono text-emerald-700 font-bold">78 attended</td>
-                    <td className="py-3.5 px-5 font-mono font-bold text-[#00491E]">82.1%</td>
-                    <td className="py-3.5 px-5 text-right">
-                      <span className="whitespace-nowrap text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded text-[10px] font-bold">
-                        Very Satisfactory
-                      </span>
-                    </td>
-                  </tr>
+                  {departmentRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-stone-400">
+                        No events yet. Department statistics appear after events are created and participants register.
+                      </td>
+                    </tr>
+                  ) : (
+                    departmentRows.map((d) => (
+                      <tr key={d.department} className="hover:bg-stone-50/60">
+                        <td className="py-3.5 px-5 font-bold text-stone-900">{d.department}</td>
+                        <td className="py-3.5 px-5 font-mono">{d.total_registered}</td>
+                        <td className="py-3.5 px-5 font-mono text-emerald-700 font-bold">{d.total_attended}</td>
+                        <td className="py-3.5 px-5 font-mono text-rose-700">{d.total_absent}</td>
+                        <td className="py-3.5 px-5 font-mono font-bold text-[#00491E] text-right">
+                          {d.total_registered > 0 ? `${((d.total_attended / d.total_registered) * 100).toFixed(1)}%` : '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -969,7 +1035,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-200">
             <div className="bg-[#00491E] text-white p-5 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold font-serif-cmu text-amber-300">
+                <h3 className="text-base font-bold font-serif-app text-amber-300">
                   Add User Account
                 </h3>
                 <p className="text-xs text-stone-200">Create student, organizer, or admin</p>
@@ -987,7 +1053,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   required
                   value={newFullName}
                   onChange={(e) => setNewFullName(e.target.value)}
-                  placeholder="e.g. Maria Santos"
+                  placeholder="e.g. Alex Reyes"
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                 />
               </div>
@@ -999,7 +1065,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   required
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="e.g. maria.santos"
+                  placeholder="e.g. alex.reyes"
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                 />
               </div>
@@ -1011,7 +1077,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   required
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="name@cmu.edu.ph"
+                  placeholder="name@organization.com"
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                 />
               </div>
@@ -1041,24 +1107,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-stone-700 mb-1">Student ID</label>
+                  <label className="block font-bold text-stone-700 mb-1">ID Number</label>
                   <input
                     type="text"
                     value={newStudentId}
                     onChange={(e) => setNewStudentId(e.target.value)}
-                    placeholder="2023-BSIT-XXXX"
+                    placeholder="Optional"
                     className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-stone-700 mb-1">College / Department</label>
+                <label className="block font-bold text-stone-700 mb-1">Department / Group</label>
                 <input
                   type="text"
                   value={newDept}
                   onChange={(e) => setNewDept(e.target.value)}
-                  placeholder="Department of IT"
+                  placeholder="e.g. Marketing, Grade 10, Sales Team"
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                 />
               </div>

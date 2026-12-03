@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { EventItem, User, Registration, EvaluationReport } from '../types';
+import { EventItem, User, Registration, EvaluationReport, EventReportRow } from '../types';
 import {
   LayoutDashboard,
   Calendar,
@@ -19,6 +19,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { SummaryCards, SummaryCard, SubTabBar, SubTab } from './SummaryCards';
+import { ChartCard, DonutChart, BarList, attendanceSlices, ratingDistribution, SERIES_COLORS } from './Charts';
 
 interface OrganizerPanelProps {
   currentUser: User;
@@ -40,6 +41,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
   >(initialSubTab);
 
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [eventReport, setEventReport] = useState<EventReportRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -75,6 +77,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         organizer_id: currentUser.user_id,
       });
       setEvents(data);
+      api.getEventsReport().then(setEventReport).catch(() => setEventReport([]));
       if (data.length > 0) {
         if (!selectedEventId) setSelectedEventId(data[0].event_id);
         if (!selectedEvalEventId) setSelectedEvalEventId(data[0].event_id);
@@ -191,7 +194,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `CMU_${activeEvt.event_name.replace(/\s+/g, '_')}_Registrations.csv`);
+    link.setAttribute('download', `${activeEvt.event_name.replace(/\s+/g, '_')}_Registrations.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -231,7 +234,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
 
   const summaryByTab: Record<OrganizerSubTab, SummaryCard[]> = {
     dashboard: [
-      { label: 'My Created Events', value: events.length, hint: `${approvedEvents.length} Approved by Dean` },
+      { label: 'My Created Events', value: events.length, hint: `${approvedEvents.length} approved` },
       { label: 'Total Registrations', value: totalRegistrations, tone: 'gold' },
       { label: 'Confirmed Present', value: totalAttended, tone: 'green', hint: `${overallAttendanceRate}% Overall Turnout` },
       { label: 'Evaluations Submitted', value: totalEvaluations, tone: 'gold' },
@@ -298,11 +301,11 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-4">
         <div>
-          <h2 className="text-xl font-bold font-serif-cmu text-stone-900">
+          <h2 className="text-xl font-bold font-serif-app text-stone-900">
             Event Organizer Management Studio
           </h2>
-          <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-            Organizer: <strong className="text-stone-800">{currentUser.full_name}</strong> · {currentUser.college_department || 'Department of Information Technology'}
+          <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+            Organizer: <strong className="text-stone-800">{currentUser.full_name}</strong> · {currentUser.college_department || 'Event Organizer'}
           </p>
         </div>
 
@@ -338,10 +341,10 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-6">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Organizer Executive Overview
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
                 Quick access to recent event submissions, registration counts, and evaluation readiness.
               </p>
             </div>
@@ -359,7 +362,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
               <div className="p-4 border-b border-stone-200 flex items-center justify-between">
-                <h4 className="text-sm font-bold font-serif-cmu text-stone-900">
+                <h4 className="text-sm font-bold font-serif-app text-stone-900">
                   Recent Events Activity
                 </h4>
                 <button
@@ -370,6 +373,11 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
                 </button>
               </div>
               <div className="divide-y divide-stone-100">
+                {events.length === 0 && (
+                  <p className="p-5 text-xs text-stone-400">
+                    You have not created any events yet. Click "Propose New Event" to submit your first one.
+                  </p>
+                )}
                 {events.slice(0, 4).map((evt) => (
                   <div key={evt.event_id} className="p-4 flex items-center justify-between gap-4 hover:bg-stone-50/70 transition-colors">
                     <div>
@@ -409,7 +417,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
 
             {/* Quick Actions Panel */}
             <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-4">
-              <h4 className="text-sm font-bold font-serif-cmu text-stone-900 border-b border-stone-100 pb-2">
+              <h4 className="text-sm font-bold font-serif-app text-stone-900 border-b border-stone-100 pb-2">
                 Organizer Quick Actions
               </h4>
               <div className="space-y-2">
@@ -418,7 +426,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
                   className="w-full text-left p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
                 >
                   <div className="font-bold text-xs text-[#00491E]">+ Submit New Event Proposal</div>
-                  <div className="text-[11px] text-stone-600">Send event schedule and venue details to Dean for approval.</div>
+                  <div className="text-[11px] text-stone-600">Send event schedule and venue details to an administrator for approval.</div>
                 </button>
 
                 <button
@@ -447,10 +455,10 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Created Events Management
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
                 Edit details, toggle evaluation survey availability, and monitor student registration counts.
               </p>
             </div>
@@ -552,11 +560,11 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Registered Participants Roster
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
-                View student lists, verify student identity numbers, and export rosters to CSV for accreditation.
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
+                View participant lists, verify ID numbers, and export rosters to CSV.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -670,10 +678,10 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Venue Attendance Check-In & Recording
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
                 Mark participants present or absent. Attended status unlocks the post-event evaluation survey.
               </p>
             </div>
@@ -794,10 +802,10 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Event Status & Administrative Pipeline
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
                 Monitor status phases: Pending, Approved, Rejected, Upcoming, Ongoing, and Completed.
               </p>
             </div>
@@ -850,7 +858,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
                   <span className="text-xs font-mono text-stone-500">{evt.event_date}</span>
                 </div>
 
-                <h4 className="font-bold text-sm text-stone-900 font-serif-cmu">{evt.event_name}</h4>
+                <h4 className="font-bold text-sm text-stone-900 font-serif-app">{evt.event_name}</h4>
                 <p className="text-xs text-stone-600 line-clamp-2">{evt.description}</p>
 
                 {evt.rejection_reason && (
@@ -886,10 +894,10 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Evaluation Rubrics & Feedback Results
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
                 Review survey ratings across Venue, Speaker, Food, and Coordination sections.
               </p>
             </div>
@@ -957,6 +965,26 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
                 </div>
               </div>
 
+              {/* Charts */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <ChartCard title="Rating distribution" subtitle="Every answer across all questions">
+                  <DonutChart slices={ratingDistribution(evaluationReport.sections)} centerLabel="Answers" />
+                </ChartCard>
+                <ChartCard title="Average score by section" subtitle="1–5 scale">
+                  <BarList
+                    max={5}
+                    rows={evaluationReport.sections
+                      .filter((sec) => sec.total_responses > 0)
+                      .map((sec) => ({
+                        label: sec.section_name,
+                        value: sec.mean_score,
+                        display: sec.mean_score.toFixed(2),
+                        detail: `${sec.mean_score.toFixed(2)} / 5 · ${sec.interpretation}`,
+                      }))}
+                  />
+                </ChartCard>
+              </div>
+
               {/* Sections Breakdown */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {evaluationReport.sections.map((sec, idx) => (
@@ -979,7 +1007,7 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
 
               {/* Comments */}
               <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-3">
-                <h4 className="font-bold text-sm font-serif-cmu text-stone-900">
+                <h4 className="font-bold text-sm font-serif-app text-stone-900">
                   Student Comments & Suggestions
                 </h4>
                 <div className="space-y-2">
@@ -1000,23 +1028,70 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-base font-bold font-serif-cmu text-stone-900">
+              <h3 className="text-base font-bold font-serif-app text-stone-900">
                 Official Event Reports & Data Exports
               </h3>
-              <p className="text-xs text-stone-500 font-sans-cmu mt-0.5">
+              <p className="text-xs text-stone-500 font-sans-app mt-0.5">
                 Generate CSV exports for student sign-ups, attendance logs, and evaluation reports.
               </p>
             </div>
           </div>
 
+          {/* Charts across all of this organizer's events */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <ChartCard title="Attendance breakdown" subtitle="All registrations for your events">
+              <DonutChart
+                centerLabel="Registrations"
+                emptyMessage="No registrations yet."
+                slices={attendanceSlices(
+                  totalRegistrations,
+                  totalAttended,
+                  eventReport.reduce((acc, r) => acc + (r.absent_count ?? 0), 0)
+                )}
+              />
+            </ChartCard>
+            <ChartCard title="Registrations per event">
+              <BarList
+                emptyMessage="No registrations yet."
+                rows={events
+                  .filter((e) => e.registered_count > 0)
+                  .sort((a, b) => b.registered_count - a.registered_count)
+                  .slice(0, 8)
+                  .map((e) => ({
+                    label: e.event_name,
+                    value: e.registered_count,
+                    display: `${e.registered_count} / ${e.capacity}`,
+                    detail: `${e.registered_count} registered of ${e.capacity} seats, ${e.attended_count} attended`,
+                  }))}
+              />
+            </ChartCard>
+            <ChartCard title="Average rating per event" subtitle="1–5 scale">
+              <BarList
+                max={5}
+                color={SERIES_COLORS[2]}
+                emptyMessage="No evaluations submitted yet."
+                rows={eventReport
+                  .filter((r) => r.average_rating !== null && r.evaluation_count > 0)
+                  .sort((a, b) => (b.average_rating ?? 0) - (a.average_rating ?? 0))
+                  .slice(0, 8)
+                  .map((r) => ({
+                    label: r.event_name,
+                    value: r.average_rating ?? 0,
+                    display: (r.average_rating ?? 0).toFixed(2),
+                    detail: `${(r.average_rating ?? 0).toFixed(2)} / 5 from ${r.evaluation_count} evaluations`,
+                  }))}
+              />
+            </ChartCard>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-3 flex flex-col justify-between">
               <div>
-                <h4 className="font-bold text-sm font-serif-cmu text-stone-900">
+                <h4 className="font-bold text-sm font-serif-app text-stone-900">
                   Participant Registrations CSV
                 </h4>
                 <p className="text-xs text-stone-500 mt-1">
-                  Export complete list of registered students with ID numbers and timestamps for accreditation.
+                  Export the complete list of registered participants with ID numbers and timestamps.
                 </p>
               </div>
               <button
@@ -1030,11 +1105,11 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
 
             <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-3 flex flex-col justify-between">
               <div>
-                <h4 className="font-bold text-sm font-serif-cmu text-stone-900">
+                <h4 className="font-bold text-sm font-serif-app text-stone-900">
                   Venue Attendance Logs
                 </h4>
                 <p className="text-xs text-stone-500 mt-1">
-                  Export verified attendance timestamps showing attendees confirmed at the university venue.
+                  Export verified attendance timestamps showing attendees confirmed at the venue.
                 </p>
               </div>
               <button
@@ -1048,11 +1123,11 @@ export const OrganizerPanel: React.FC<OrganizerPanelProps> = ({
 
             <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-xs space-y-3 flex flex-col justify-between">
               <div>
-                <h4 className="font-bold text-sm font-serif-cmu text-stone-900">
+                <h4 className="font-bold text-sm font-serif-app text-stone-900">
                   Evaluation Rubric Summary Memo
                 </h4>
                 <p className="text-xs text-stone-500 mt-1">
-                  Formatted university report with statistical averages, standard deviation, and feedback.
+                  Formatted report with section averages, charts, and anonymous feedback.
                 </p>
               </div>
               {selectedEventId && (
