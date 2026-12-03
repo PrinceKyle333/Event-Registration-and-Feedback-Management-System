@@ -9,3 +9,15 @@ coverage/
 
 # Generated JSON database (rebuild with npm run db:reset)
 data/
+
+# Local-only material: not needed to run the system
+docs/
+figma-prototype/
+public/assets/aistudio/
+*.pptx
+*.ppt
+*.pdf
+*.docx
+*.drawio
+*.bkp
+screenshots/
